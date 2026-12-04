@@ -170,3 +170,79 @@
   .msg-edit-actions .btn { padding: 8px 14px; font-size: 13px; }
 }
 @media print { .dash-root .edit-btn, .dash-root .model-picker { display: none !important; } }
+
+/* ---------- Five plates: widen the isometric scene a little ---------- */
+.dash-root .iso { width: 216px; }
+.dash-root .scene { transform: translateX(-26px) scale(0.92); }
+[dir="rtl"] .dash-root .scene { transform: translateX(26px) scale(0.92); }
+
+/* ---------- Partners ---------- */
+.dash-root {
+  .partners { display: flex; flex-direction: column; gap: 18px; }
+  .partners > .card { margin: 0; }
+  .needs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; font-size: 14px; }
+  .pt-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 6px; }
+  .pt-search { flex: 1 1 260px; min-width: 0; }
+  .pt-select {
+    appearance: none; -webkit-appearance: none; cursor: pointer; font: 600 13px var(--head); color: var(--ink);
+    background: var(--white); border: 1px solid var(--line); border-radius: 99px; padding: 8px 30px 8px 14px;
+  }
+  [dir="rtl"] & .pt-select { padding: 8px 14px 8px 30px; }
+  .pt-select.status-agreed { color: var(--green-ink); border-color: var(--green-line); }
+  .pt-select.status-declined { color: var(--rose-ink); border-color: var(--rose-line); }
+  .pt-select.status-replied { color: var(--blue-ink); border-color: var(--blue-line); }
+  .toggle { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--mute); cursor: pointer; }
+  .toggle input { accent-color: var(--glow); width: 16px; height: 16px; }
+  .pt-count { margin: 4px 0 12px; }
+
+  .pt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+  .pt-card {
+    display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; background: var(--pearl);
+    border: 1px solid var(--line); animation: dashRise 0.5s var(--ease) backwards; animation-delay: var(--d);
+    transition: transform 0.5s var(--spring), box-shadow 0.4s, border-color 0.4s;
+  }
+  .pt-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--glow) 40%, var(--line)); }
+  .pt-card.helps { border-inline-start: 4px solid var(--glow); }
+  .pt-card header { display: flex; gap: 10px; align-items: flex-start; }
+  .pt-card h3 { font-size: 15.5px; }
+  .pt-ico { font-size: 22px; line-height: 1; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: var(--white); border: 1px solid var(--line); flex: none; }
+  .pt-meta { font-size: 12.5px; color: var(--mute); }
+  .pt-demo { margin-inline-start: auto; }
+  .pt-helps { font-size: 13px; font-weight: 600; color: var(--green-ink); background: var(--green-soft); border-radius: 10px; padding: 6px 10px; }
+  .pt-services { display: flex; flex-wrap: wrap; gap: 6px; }
+  .svc { font-size: 12px; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--line); color: var(--mute); background: var(--white); }
+  .svc.on { border-color: var(--glow); color: var(--ink); font-weight: 600; }
+  .pt-notes { font-size: 13.5px; color: var(--ink); }
+  .pt-contact { font-size: 12.5px; color: var(--mute); word-break: break-word; }
+  .pt-card footer { margin-top: auto; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .pt-card footer .btn { padding: 8px 16px; font-size: 13px; }
+  .pt-foot { margin-top: 14px; }
+  .link-btn { background: none; border: 0; padding: 0; color: var(--blue-ink); text-decoration: underline; cursor: pointer; font: inherit; }
+  .chip[aria-pressed="true"] { background: var(--blue-soft); border-style: solid; border-color: var(--blue); }
+
+  /* Dialogs (contact composer, add partner) */
+  .pt-dialog {
+    margin: auto; /* the dashboard's "* { margin: 0 }" reset would otherwise pin the dialog to the corner */
+    width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--line);
+    border-radius: 20px; background: var(--white); color: var(--ink); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.5);
+  }
+  .pt-dialog[open] { animation: dashDialog 0.35s var(--ease); }
+  .pt-dialog::backdrop { background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(3px); }
+  .pt-dialog-body { display: flex; flex-direction: column; gap: 12px; padding: 20px 22px 22px; }
+  .pt-dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .pt-dialog-head h2 { margin: 0; }
+  .icon-close { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--pearl); color: var(--ink); font-size: 20px; cursor: pointer; line-height: 1; }
+  .contact-line { margin: 0; font-weight: 600; color: var(--ink); }
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--mute); border: 0; padding: 0; min-width: 0; }
+  .field legend { margin-bottom: 6px; }
+  .field input, .field textarea, .field select {
+    font: 14px/1.5 var(--body); color: var(--ink); background: var(--pearl); border: 1px solid var(--line);
+    border-radius: 11px; padding: 8px 11px; width: 100%;
+  }
+  .field textarea { resize: vertical; }
+  .field input:focus, .field textarea:focus, .field select:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+  .field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .pt-dialog-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+}
+@keyframes dashDialog { from { opacity: 0; transform: translateY(16px) scale(0.98); } }
+@media print { .dash-root .view[data-view="partners"] { display: none !important; } }

@@ -29,3 +29,13 @@ export const getSample = () => call<{ text: string }>("/api/sample");
 export const runPlan = (text: string, mode: Mode, provider: ProviderId) => call<Result>("/api/run", post({ text, mode, provider }));
 export const editMessage = (id: number, text: string, provider: ProviderId) => call<Result>("/api/edit", post({ id, text, provider }));
 export const resetPlan = () => call<{ empty: true }>("/api/reset", post({}));
+
+import type { Channel, OutreachStatus, Partner, PartnerData } from "./types";
+export const getPartners = () => call<PartnerData>("/api/partners");
+export const addPartner = (p: Partial<Partner>) => call<Partner>("/api/partners/add", post(p));
+export const removePartner = (id: string) => call<{ removed: string }>("/api/partners/remove", post({ id }));
+export const resetPartners = () => call<PartnerData>("/api/partners/reset", post({}));
+export const logOutreach = (partner_id: string, channel: Channel, subject: string, body: string) =>
+  call<PartnerData["outreach"][number]>("/api/outreach", post({ partner_id, channel, subject, body }));
+export const setOutreachStatus = (id: string, status: OutreachStatus) =>
+  call<PartnerData["outreach"][number]>("/api/outreach/status", post({ id, status }));

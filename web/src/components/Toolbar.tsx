@@ -2,7 +2,21 @@ import { useEffect, useRef, useState } from "react";
 import { downloadCsv, downloadJson, downloadServerFile } from "../download";
 import { englishT, LANGS, useI18n } from "../i18n";
 import { canSpeak, planSummary, speak, stopSpeaking, type Theme } from "../prefs";
+import { useInstall } from "../pwa";
 import type { Result } from "../types";
+
+/** "Install app" appears only when the browser offers installation (Chrome/Edge on desktop and Android). */
+export function InstallButton() {
+  const { t } = useI18n();
+  const { canInstall, install } = useInstall();
+  if (!canInstall) return null;
+  return (
+    <button type="button" className="icon-btn install-btn" onClick={install} title={t("install")}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="3" /><path d="M12 7v8M8.5 11.5L12 15l3.5-3.5" /></svg>
+      <span className="icon-txt">{t("install")}</span>
+    </button>
+  );
+}
 
 export function LangSwitch() {
   const { lang, setLang, t } = useI18n();

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LangSwitch, ThemeToggle } from "../components/Toolbar";
+import { InstallButton, LangSwitch, ThemeToggle } from "../components/Toolbar";
 import { fig, totals } from "../derive";
 import { animateNumber, reduced } from "../fx";
 import { num, rs } from "../format";
@@ -174,6 +174,7 @@ export function Intro({ result, onEnter, theme, onTheme }: Props) {
             <div className="nav-actions">
               <LangSwitch />
               <ThemeToggle theme={theme} onToggle={onTheme} />
+              <InstallButton />
               <button type="button" className="btn btn--ghost" onClick={() => setPlayKey((k) => k + 1)}>
                 {tr("i_replay")}
               </button>

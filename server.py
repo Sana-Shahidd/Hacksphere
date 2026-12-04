@@ -8,18 +8,31 @@ POST /api/run     {"text": "...", "mode": "auto|new|update", "provider": "gemini
                   -> result (with "answered_by"), or {"error", "trace_text"}
 POST /api/edit    {"id": 3, "text": "...", "provider": ...}  re-read one edited message and re-plan
 POST /api/reset   forget the current operation
+GET  /api/partners  NGO / welfare / hospital directory + outreach log
+POST /api/partners/add | /remove | /reset,  /api/outreach {partner_id, channel, subject, body},  /api/outreach/status
 GET  /api/download/report.html | trace.txt | plan.json   saved outputs, as attachments
 Anything else serves the built React app from web/dist.
 """
 import json, mimetypes, os, shutil, sys, threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-import llm, relief
+import llm, partners, relief
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DIST = os.path.join(ROOT, "web", "dist")
 SAMPLE = os.path.join(ROOT, "samples", "demo-pack.txt")
 MAX_BODY = 1_000_000
-RUN_LOCK = threading.Lock()  # one run at a time: runs read and write the same state files
+RUN_LOCK = threading.Lock()
+mimetypes.add_type("application/manifest+json", ".webmanifest")
+mimetypes.add_type("text/javascript", ".js")  # one run at a time: runs read and write the same state files
+
+
+PARTNER_ROUTES = {
+    "/api/partners/add": lambda d: partners.add_partner(d),
+    "/api/partners/remove": lambda d: partners.remove_partner(str(d.get("id", ""))),
+    "/api/partners/reset": lambda d: partners.reset_demo(),
+    "/api/outreach": lambda d: partners.log_outreach(str(d.get("partner_id", "")), d.get("channel"), d.get("subject", ""), d.get("body", "")),
+    "/api/outreach/status": lambda d: partners.set_status(str(d.get("id", "")), d.get("status")),
+}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -54,6 +67,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(404, {"error": "No sample pack."})
             with open(SAMPLE, encoding="utf-8") as f:
                 return self.send_json(200, {"text": f.read()})
+        if path == "/api/partners":
+            return self.send_json(200, partners.get_all())
         if path.startswith("/api/download/"):
             return self.send_download(path.rsplit("/", 1)[-1])
         if path.startswith("/api/"):
@@ -93,6 +108,12 @@ class Handler(BaseHTTPRequestHandler):
             if mode not in ("auto", "new", "update"):
                 return self.send_json(400, {"error": "mode must be auto, new or update."})
             return self.locked_call(lambda: relief.run(text, mode, provider=provider))
+        if path in PARTNER_ROUTES:
+            try:
+                data = self.read_json()
+                return self.send_json(200, PARTNER_ROUTES[path](data))
+            except (ValueError, partners.PartnerError) as e:
+                return self.send_json(400, {"error": str(e)})
         if path == "/api/reset":
             if not RUN_LOCK.acquire(blocking=False):
                 return self.send_json(409, {"error": "A run is in progress."})
@@ -130,6 +151,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", mimetypes.guess_type(file)[0] or "application/octet-stream")
         self.send_header("Content-Length", str(len(body)))
+        if os.path.basename(file) in ("sw.js", "index.html", "manifest.webmanifest"):
+            self.send_header("Cache-Control", "no-cache")  # installed apps pick up new versions
         self.end_headers()
         self.wfile.write(body)
 

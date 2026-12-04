@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { DownloadMenu, LangSwitch, ReadAloud, ThemeToggle } from "../components/Toolbar";
+import { DownloadMenu, InstallButton, LangSwitch, ReadAloud, ThemeToggle } from "../components/Toolbar";
+import { useOnline } from "../pwa";
 import { fig, messageRows, totals, whyText } from "../derive";
 import { bind, bindAll, reduced } from "../fx";
 import { num, rs } from "../format";
@@ -9,18 +10,20 @@ import type { Theme } from "../prefs";
 import type { Info, Mode, ProviderId, Result } from "../types";
 import { Charts } from "./Charts";
 import { Feed } from "./Feed";
+import { Partners } from "./Partners";
 import { Budget, DailyPlan, Decisions, Metrics, Trace, Warnings } from "./Sections";
 import { Story, type Layer } from "./Story";
 import "./dashboard.css";
 import "./dashboard-extra.css";
 
-const VIEWS = ["overview", "ops", "budget", "dec"] as const;
+const VIEWS = ["overview", "ops", "budget", "dec", "partners"] as const;
 type View = (typeof VIEWS)[number];
 const PLATE: Record<View, { x: number; y: number; c: string }> = {
   overview: { x: 0, y: 0, c: "#3b82f6" },
   ops: { x: 1, y: 0, c: "#10b981" },
   budget: { x: 0, y: 1, c: "#d97706" },
   dec: { x: 1, y: 1, c: "#6366f1" },
+  partners: { x: 2, y: 0.5, c: "#db2777" },
 };
 
 interface Props {
@@ -40,6 +43,7 @@ interface Props {
 
 export function Dashboard({ result: r, info, busy, error, onRun, onReset, onIntro, theme, onTheme, onEdit, provider, onProvider }: Props) {
   const { t } = useI18n();
+  const online = useOnline();
   const [note, setNote] = useState("");
   useEffect(() => {
     if (!note) return;
@@ -63,6 +67,12 @@ export function Dashboard({ result: r, info, busy, error, onRun, onReset, onIntr
     bindAll(root.current);
     bind(iso.current, "iso", scene.current);
   });
+
+  useEffect(() => {
+    if (location.hash !== "#partners") return;
+    const id = setTimeout(() => show("partners"), 400);
+    return () => clearTimeout(id);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Each view plays its cinematic entrance the first time it scrolls into sight.
   useEffect(() => {
@@ -244,10 +254,12 @@ export function Dashboard({ result: r, info, busy, error, onRun, onReset, onIntr
                   <ReadAloud result={r} onNote={setNote} />
                   <DownloadMenu result={r} />
                   <ThemeToggle theme={theme} onToggle={onTheme} />
+                  <InstallButton />
                 </div>
               </div>
             </header>
             {note && <div className="banner info toast" role="status"><span className="dot" />{note}</div>}
+            {!online && <div className="banner bad toast" role="status"><span className="dot" />{t("offline")}</div>}
 
             <section className="view" data-view="overview">
               <div className={`banner ${banner.bad ? "bad" : ""}`} role="status">
@@ -293,6 +305,9 @@ export function Dashboard({ result: r, info, busy, error, onRun, onReset, onIntr
                 </section>
               </>
             )}
+            <section className="view" data-view="partners">
+              <Partners r={r} />
+            </section>
           </div>
         </main>
       </div>

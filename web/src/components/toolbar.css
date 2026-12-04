@@ -41,3 +41,5 @@
 
 @media (max-width: 1100px) { .icon-txt { display: none; } .icon-btn { padding: 8px 10px; } }
 @media (prefers-reduced-motion: reduce) { .icon-btn.live svg, .menu-list { animation: none; } }
+.install-btn { background: linear-gradient(180deg, #5d7bff 0%, #4361ee 100%); color: #fff; border-color: transparent; }
+.install-btn:hover:not(:disabled) { box-shadow: 0 10px 24px -10px #4361ee; }

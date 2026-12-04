@@ -47,4 +47,5 @@ export const PLATE_ICONS: Record<string, JSX.Element> = {
   ops: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></svg>,
   budget: <svg viewBox="0 0 24 24"><path d="M12 3v18M16 7h-6a3 3 0 000 6h4a3 3 0 010 6H8" /></svg>,
   dec: <svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9" /></svg>,
+  partners: <svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3" /><circle cx="16.5" cy="9" r="2.5" /><path d="M2.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M13.5 14.6c.9-.7 1.9-1.1 3-1.1 2.3 0 4 1.5 4.5 4.5" /></svg>,
 };

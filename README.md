@@ -48,6 +48,19 @@ OpenAI-compatible endpoints with the standard library.
 **Edit a message** (Decisions → Messages → ✎ Edit): change the text and press **Save & re-process**. Only that
 message is re-read by the model; every other message keeps its facts, then rules and the plan are recomputed.
 
+**Partners** (fifth section, or the app shortcut `/#partners`): search NGOs, welfare societies and hospitals by
+name, city, service or note; filter by type and service, or show only partners that can cover what the current
+plan is short of. **Contact** drafts a collaboration request from the plan's own numbers and gaps, in the UI
+language, and opens your email, WhatsApp or SMS app with it (nothing is sent until you press send there). Every
+request is kept in the outreach log with a status (sent, replied, agreed, declined). The seed list in
+`data/partners.json` is fictional demo data; partners you add and the log live in `data/partners.local.json`
+(git-ignored), so clearing an operation keeps them.
+
+**Install as an app (PWA):** open the built app (`python server.py`, http://localhost:8000) in Chrome or Edge and
+press **Install app** in the header (or the install icon in the address bar). It opens in its own window, has
+Planner and Partners shortcuts, and works offline with the last saved plan and partner list (runs and edits need
+the server). On a phone, serve it over HTTPS and use "Add to home screen".
+
 **At a glance** charts: camp occupancy against capacity, spending by day stacked by use, and what happened to
 each message. Hover for exact values; every chart has a table view.
 

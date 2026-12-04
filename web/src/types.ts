@@ -104,3 +104,43 @@ export interface Result {
 export type State = (Result & { empty?: false; info: Info }) | { empty: true; info: Info };
 
 export type Mode = "auto" | "new" | "update";
+
+export type PartnerKind = "ngo" | "welfare" | "hospital";
+export const SERVICES = ["food", "shelter", "water", "medical", "trauma", "maternity", "women_children", "cold_chain",
+  "blood", "ambulance", "transport", "volunteers"] as const;
+export type Service = (typeof SERVICES)[number];
+
+export interface Partner {
+  id: string;
+  name: string;
+  kind: PartnerKind;
+  city: string;
+  province: string;
+  services: Service[];
+  contact_person: string;
+  email: string;
+  phone: string;
+  whatsapp: string;
+  notes: string;
+  beds?: number;
+  demo: boolean;
+}
+
+export type Channel = "email" | "whatsapp" | "sms" | "copy";
+export type OutreachStatus = "drafted" | "sent" | "replied" | "agreed" | "declined";
+
+export interface Outreach {
+  id: string;
+  partner_id: string;
+  partner: string;
+  channel: Channel;
+  subject: string;
+  body: string;
+  status: OutreachStatus;
+  at: string;
+}
+
+export interface PartnerData {
+  partners: Partner[];
+  outreach: Outreach[];
+}

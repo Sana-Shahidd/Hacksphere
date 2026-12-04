@@ -24,6 +24,7 @@
   &[data-view="ops"] { --glow: #10b981; }
   &[data-view="budget"] { --glow: #d97706; }
   &[data-view="dec"] { --glow: #6366f1; }
+  &[data-view="partners"] { --glow: #db2777; }
 
   background: var(--pearl);
   color: var(--ink);

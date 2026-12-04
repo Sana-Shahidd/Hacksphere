@@ -36,7 +36,7 @@ Requests unrelated to relief (media, chit-chat) are relevant=false with no facts
 # id -> how to reach it. "key" is the env var that holds its API key; "model_env" overrides the default model.
 PROVIDERS = {
     "gemini": {"label": "Gemini", "base": "https://generativelanguage.googleapis.com/v1beta/openai",
-               "key": "GEMINI_API_KEY", "model_env": "GEMINI_MODEL", "model": "gemini-2.5-flash", "json_mode": True},
+               "key": "GEMINI_API_KEY", "model_env": "GEMINI_MODEL", "model": "gemini-3.5-flash-lite", "json_mode": True},
     "claude": {"label": "Claude", "kind": "anthropic", "key": "ANTHROPIC_API_KEY", "model_env": "CLAUDE_MODEL",
                "model": "claude-opus-5-5"},
     "gpt": {"label": "GPT", "base": "https://api.openai.com/v1", "key": "OPENAI_API_KEY", "model_env": "OPENAI_MODEL",

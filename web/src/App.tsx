@@ -7,7 +7,7 @@ import { stopSpeaking, useTheme } from "./prefs";
 import type { Info, Mode, ProviderId, Result } from "./types";
 
 type Screen = "intro" | "app";
-const screenFromHash = (): Screen => (location.hash === "#app" ? "app" : "intro");
+const screenFromHash = (): Screen => (location.hash === "#app" || location.hash === "#partners" ? "app" : "intro");
 const PROVIDER_IDS: ProviderId[] = ["gemini", "claude", "gpt", "perplexity", "groq"];
 
 function initialProvider(): ProviderId {
