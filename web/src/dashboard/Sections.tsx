@@ -1,26 +1,32 @@
 import { useState } from "react";
 import { DataTable } from "../components/DataTable";
-import { fig, messageRows, STATUS_LABEL, STATUS_PILL, totals } from "../derive";
-import { num, rs, title } from "../format";
+import { fig, messageRows, STATUS_PILL, totals, whyText } from "../derive";
+import { num, rs } from "../format";
+import { plural, useI18n } from "../i18n";
 import { AREA_ICONS } from "../intro/icons";
 import { AREAS, type Area, type Result } from "../types";
 
+/** "Day 3: SHORTFALL food …" → "food …" (the day is shown separately, localised). */
+const cleanProblem = (p: string) => p.replace(/^Day (\d+): /, "").replace(/^SHORTFALL /, "");
+const useProblemText = () => cleanProblem;
+
 /* ---------- Overview: key figures that tilt under the cursor ---------- */
 export function Metrics({ r }: { r: Result | null }) {
-  const t = r ? totals(r) : null;
+  const { t } = useI18n();
+  const k = r ? totals(r) : null;
   const warn = r?.plan.problems.length ?? 0;
   const cards = [
-    { lab: "Families planned", val: r ? num(fig(r, "families")) : "—", pill: r ? `${num(fig(r, "people"))} people` : "No active plan", cls: r ? "info" : "warn" },
-    { lab: "Budget spent", val: t ? rs(t.spent) : "—", pill: t ? `${rs(t.left)} left` : "Load messages below", cls: t && t.left <= 0 ? "bad" : "warn" },
-    { lab: "Ration per day", val: r ? `${num(fig(r, "ration kg per day"))} kg` : "—", pill: r ? `${num(fig(r, "vehicle trips per day"))} trips / day` : "—", cls: "" },
-    { lab: "Checks", val: t ? `${t.passed} / ${t.checks.length}` : "—", pill: r ? (warn ? `${warn} shortfall warnings` : "No shortfalls") : "—", cls: warn ? "bad" : "" },
+    { lab: t("m_families"), val: r ? num(fig(r, "families")) : "—", pill: r ? t("m_people", { n: num(fig(r, "people")) }) : t("m_noplan"), cls: r ? "info" : "warn" },
+    { lab: t("m_spent"), val: k ? rs(k.spent) : "—", pill: k ? t("m_left", { x: rs(k.left) }) : t("m_load"), cls: k && k.left <= 0 ? "bad" : "warn" },
+    { lab: t("m_ration"), val: r ? `${num(fig(r, "ration kg per day"))} ${t("kg")}` : "—", pill: r ? t("m_trips", { n: num(fig(r, "vehicle trips per day")) }) : "—", cls: "" },
+    { lab: t("m_checks"), val: k ? `${k.passed} / ${k.checks.length}` : "—", pill: r ? (warn ? t("m_warn", { n: warn }) : t("m_nowarn")) : "—", cls: warn ? "bad" : "" },
   ];
   return (
-    <section className="grid cards" aria-label="Key figures">
+    <section className="grid cards" aria-label={t("m_checks")}>
       {cards.map((c) => (
         <article className="card metric" key={c.lab}>
           <div className="lab">{c.lab}</div>
-          <div className="val">{c.val}</div>
+          <div className="val" dir="ltr">{c.val}</div>
           <span className={`pill ${c.cls}`}>{c.pill}</span>
         </article>
       ))}
@@ -29,30 +35,38 @@ export function Metrics({ r }: { r: Result | null }) {
 }
 
 export function Warnings({ r }: { r: Result }) {
+  const { t } = useI18n();
+  const clean = useProblemText();
   const grouped = new Map<string, number[]>();
   for (const p of r.plan.problems) {
-    const m = p.match(/^Day (\d+): (.*)$/);
-    const key = m ? m[2] : p;
+    const m = p.match(/^Day (\d+): /);
+    const key = clean(p);
     grouped.set(key, [...(grouped.get(key) ?? []), ...(m ? [Number(m[1])] : [])]);
   }
   if (!grouped.size && !r.plan.unenforced.length && !r.changes.length) return null;
+  const span = (days: number[]) => {
+    if (!days.length) return t("plan");
+    const contiguous = days.every((d, i) => i === 0 || d === days[i - 1] + 1);
+    return `${t("day")} ${days.length > 1 ? (contiguous ? `${days[0]}–${days[days.length - 1]}` : days.join(", ")) : days[0]}`;
+  };
   return (
     <article className="card">
-      <h2>Needs attention</h2>
-      <p className="d">Shortfalls in the plan, and rules no code can enforce.</p>
+      <h2>{t("att_h")}</h2>
+      <p className="d">{t("att_d")}</p>
       {r.changes.length > 0 && (
-        <div className="banner info"><span className="dot" />Last update: {r.changes.join(" · ")}</div>
+        <div className="banner info"><span className="dot" /><span dir="auto">{t("last_update")} {r.changes.join(" · ")}</span></div>
       )}
       <ul className="warn-list">
         {[...grouped].map(([text, days]) => (
           <li key={text}>
-            <span className="pill bad">{days.length ? `Day ${days.length > 1 ? `${days[0]}–${days[days.length - 1]}` : days[0]}` : "Plan"}</span>
-            {text.replace(/^SHORTFALL /, "")}
+            <span className="pill bad">{span(days)}</span>
+            <span dir="auto">{text}</span>
           </li>
         ))}
         {r.plan.unenforced.map((u) => (
           <li key={u.msg + u.rule}>
-            <span className="pill warn">Msg {u.msg}</span>Check by hand ({u.area}): {u.rule}
+            <span className="pill warn">{t("msg")} {u.msg}</span>
+            <span dir="auto">{t("check_hand")} ({t(u.area)}): {u.rule}</span>
           </li>
         ))}
       </ul>
@@ -62,6 +76,8 @@ export function Warnings({ r }: { r: Result }) {
 
 /* ---------- Operations: the daily plan + model trace ---------- */
 export function DailyPlan({ r }: { r: Result }) {
+  const { t } = useI18n();
+  const clean = useProblemText();
   const [day, setDay] = useState(0);
   const [area, setArea] = useState<Area | "all">("all");
   const d = r.plan.days[Math.min(day, r.plan.days.length - 1)];
@@ -72,34 +88,34 @@ export function DailyPlan({ r }: { r: Result }) {
     <article className="card">
       <div className="card-head">
         <div>
-          <h2>Daily plan</h2>
-          <p className="d">{r.plan.priority}</p>
+          <h2>{t("dp_h")}</h2>
+          <p className="d">{t(r.plan.priority)}</p>
         </div>
-        <div className="seg" role="group" aria-label="Area">
-          <button type="button" aria-pressed={area === "all"} onClick={() => setArea("all")}>All</button>
+        <div className="seg" role="group" aria-label={t("dp_h")}>
+          <button type="button" aria-pressed={area === "all"} onClick={() => setArea("all")}>{t("all")}</button>
           {AREAS.map((a) => (
-            <button type="button" key={a} aria-pressed={area === a} onClick={() => setArea(a)} title={title(a)}>
+            <button type="button" key={a} aria-pressed={area === a} onClick={() => setArea(a)} title={t(a)}>
               <span className="seg-ico">{AREA_ICONS[a]}</span>
-              <span className="seg-txt">{title(a)}</span>
+              <span className="seg-txt">{t(a)}</span>
             </button>
           ))}
         </div>
       </div>
-      <div className="days" role="tablist" aria-label="Day">
+      <div className="days" role="tablist" aria-label={t("day")}>
         {r.plan.days.map((x, i) => (
           <button key={x.day} role="tab" aria-selected={i === day} className={i === day ? "on" : ""} onClick={() => setDay(i)}>
-            <b>Day {x.day}</b>
-            <small>{x.date}</small>
+            <b>{t("day")} {x.day}</b>
+            <small dir="ltr">{x.date}</small>
           </button>
         ))}
       </div>
       {issues.length > 0 && (
-        <div className="banner bad"><span className="dot" />{issues.length} issue{issues.length > 1 ? "s" : ""} on day {d.day}: {issues.map((p) => p.replace(/^Day \d+: /, "").replace(/^SHORTFALL /, "Short of ")).join(" · ")}</div>
+        <div className="banner bad"><span className="dot" /><span>{t("day_issues", { n: issues.length, d: d.day })} <span dir="auto">{issues.map(clean).join(" · ")}</span></span></div>
       )}
       <div className="areas" key={`${day}-${area}`}>
         {shown.map((a, i) => (
           <section className="area" key={a} style={{ "--d": `${i * 60}ms` } as React.CSSProperties}>
-            <h3><span className="area-ico">{AREA_ICONS[a]}</span>{title(a)}</h3>
+            <h3><span className="area-ico">{AREA_ICONS[a]}</span>{t(a)}</h3>
             <DataTable rows={d[a]} />
           </section>
         ))}
@@ -109,13 +125,14 @@ export function DailyPlan({ r }: { r: Result }) {
 }
 
 export function Trace({ r, q }: { r: Result; q: string }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState<Record<number, boolean>>({});
-  const t = totals(r);
+  const k = totals(r);
   const calls = r.trace.filter((c) => !q || `${c.input}\n${c.output}`.toLowerCase().includes(q));
   return (
     <article className="card" id="trace">
-      <h2>Trace</h2>
-      <p className="d">Every model call, numbered, with its area, input, output and tokens.</p>
+      <h2>{t("tr_h")}</h2>
+      <p className="d">{t("tr_d")}</p>
       {calls.map((c) => {
         const failed = c.output.includes("[CALL FAILED");
         const isOpen = !!open[c.n];
@@ -123,86 +140,87 @@ export function Trace({ r, q }: { r: Result; q: string }) {
         try {
           const parsed = JSON.parse(c.output);
           const facts = (parsed.messages ?? []).reduce((s: number, m: { facts?: unknown[] }) => s + (m.facts?.length ?? 0), 0);
-          preview = `Extracted ${facts} facts from ${parsed.messages?.length ?? 0} messages (JSON validated)`;
+          preview = t("extracted", { f: facts, m: parsed.messages?.length ?? 0 });
         } catch { /* show raw */ }
         return (
           <div className={`call ${failed ? "failed" : ""}`} key={c.n}>
             <div className="h">
-              <b>Call #{c.n}</b>
-              <span>{c.model}</span>
-              <span className={`pill ${failed ? "bad" : ""}`}>{failed ? "failed" : c.area}</span>
-              <span className="tk">
+              <b>{t("call")} #{c.n}</b>
+              <span dir="ltr">{c.model}</span>
+              <span className={`pill ${failed ? "bad" : ""}`}>{failed ? t("failed") : c.area}</span>
+              <span className="tk" dir="ltr">
                 prompt={c.usage?.prompt_tokens ?? "–"} · completion={c.usage?.completion_tokens ?? "–"} · total={c.usage?.total_tokens ?? "–"}
               </span>
             </div>
             {isOpen ? (
-              <code className="full">{`INPUT:\n${c.input}\n\nOUTPUT:\n${c.output}`}</code>
+              <code className="full" dir="ltr">{`INPUT:\n${c.input}\n\nOUTPUT:\n${c.output}`}</code>
             ) : (
-              <code>{failed ? c.output.trim() : `Out: ${preview}`}</code>
+              <code dir="auto">{failed ? c.output.trim() : `→ ${preview}`}</code>
             )}
             <button type="button" className="chip" onClick={() => setOpen((o) => ({ ...o, [c.n]: !isOpen }))}>
-              {isOpen ? "Hide raw trace ▴" : "Read full raw trace ▾"}
+              {t(isOpen ? "hide_raw" : "read_raw")}
             </button>
           </div>
         );
       })}
-      {!calls.length && <div className="call"><code>{q ? `No trace entries match "${q}"` : "No trace entries yet."}</code></div>}
-      <p className="tot">Total tokens <b>{num(t.tokens)}</b> · {t.calls} call{t.calls === 1 ? "" : "s"} · {r.runs.length} run{r.runs.length === 1 ? "" : "s"}</p>
-      <p className="demo">Token counts are reported directly by the provider API (prompt / completion / total).</p>
+      {!calls.length && <div className="call"><code>{q ? t("no_trace_q", { q }) : t("no_trace")}</code></div>}
+      <p className="tot">{t("tot_tokens")} <b>{num(k.tokens)}</b> · {plural(t, "calls", k.calls)} · {plural(t, "runs", r.runs.length)}</p>
+      <p className="demo">{t("tr_demo")}</p>
     </article>
   );
 }
 
 /* ---------- Budget ---------- */
 export function Budget({ r }: { r: Result }) {
+  const { t } = useI18n();
   const { plan } = r;
   const uses = [...new Set(plan.days.flatMap((d) => d.budget.map((b) => String(b.use))))];
   const spent = (i: number, u: string) => Number(plan.days[i].budget.find((b) => b.use === u)?.["spent today"] ?? 0);
   const byUse = uses.map((u) => ({ u, v: plan.days.reduce((s, _, i) => s + spent(i, u), 0) }));
   const maxUse = Math.max(1, ...byUse.map((x) => x.v));
-  const t = totals(r);
+  const k = totals(r);
   return (
     <div className="grid two">
       <article className="card">
-        <h2>Fund pools</h2>
-        <p className="d">Money never crosses pools; released instalments are respected.</p>
+        <h2>{t("fp_h")}</h2>
+        <p className="d">{t("fp_d")}</p>
         <div className="bars">
           {plan.funds.map((f) => {
             const p = f.amount ? Math.min(1, f.spent / f.amount) : 0;
             return (
               <div className={`bar ${p >= 0.995 ? "r" : ""}`} key={f.fund}>
-                <div className="t"><span><b>{f.fund}</b> · {f.covers}</span><span>{rs(f.spent)} / {rs(f.amount)}</span></div>
+                <div className="t"><span dir="auto"><b>{f.fund}</b> · {f.covers.split(", ").map((c) => t(c)).join(", ")}</span><span dir="ltr">{rs(f.spent)} / {rs(f.amount)}</span></div>
                 <div className="track"><div className="fill" style={{ transform: `scaleX(${p.toFixed(3)})` }} /></div>
               </div>
             );
           })}
         </div>
-        <div className="total"><span>Total committed</span><b>{rs(t.spent)}</b></div>
+        <div className="total"><span>{t("total_committed")}</span><b dir="ltr">{rs(k.spent)}</b></div>
       </article>
       <article className="card">
-        <h2>Where the money goes</h2>
-        <p className="d">Spending by use across all {plan.days.length} days.</p>
+        <h2>{t("where_h")}</h2>
+        <p className="d">{t("where_d", { n: plan.days.length })}</p>
         <div className="bars">
           {byUse.map(({ u, v }) => (
             <div className="bar" key={u}>
-              <div className="t"><span>{title(u)}</span><span>{rs(v)}</span></div>
+              <div className="t"><span>{t(u)}</span><span dir="ltr">{rs(v)}</span></div>
               <div className="track"><div className="fill" style={{ transform: `scaleX(${(v / maxUse).toFixed(3)})` }} /></div>
             </div>
           ))}
         </div>
-        <div className="total"><span>Left in all pools</span><b>{rs(t.left)}</b></div>
+        <div className="total"><span>{t("left_all")}</span><b dir="ltr">{rs(k.left)}</b></div>
       </article>
       <article className="card span-2">
-        <h2>Spending by day</h2>
+        <h2>{t("by_day_h")}</h2>
         <div className="tblwrap">
           <table>
             <thead>
-              <tr><th>Use</th>{plan.days.map((d) => <th key={d.day} className="n">Day {d.day}</th>)}<th className="n">Total</th></tr>
+              <tr><th>{t("use")}</th>{plan.days.map((d) => <th key={d.day} className="n">{t("day")} {d.day}</th>)}<th className="n">{t("total")}</th></tr>
             </thead>
             <tbody>
               {byUse.map(({ u, v }) => (
                 <tr key={u}>
-                  <td>{title(u)}</td>
+                  <td>{t(u)}</td>
                   {plan.days.map((d, i) => <td key={d.day} className="n">{rs(spent(i, u))}</td>)}
                   <td className="n"><b>{rs(v)}</b></td>
                 </tr>
@@ -217,32 +235,35 @@ export function Budget({ r }: { r: Result }) {
 
 /* ---------- Decisions ---------- */
 export function Decisions({ r, q }: { r: Result; q: string }) {
-  const rows = messageRows(r).filter(({ m, why, status }) => !q || `${m.sender} ${m.text} ${why} ${STATUS_LABEL[status]}`.toLowerCase().includes(q));
+  const { t } = useI18n();
+  const rows = messageRows(r)
+    .map((row) => ({ ...row, why: whyText(row, t) }))
+    .filter(({ m, why, status }) => !q || `${m.sender} ${m.text} ${why} ${t(`st_${status}`)}`.toLowerCase().includes(q));
   return (
     <>
       <article className="card">
-        <h2>Decisions</h2>
-        <p className="d">How conflicting facts were settled.</p>
+        <h2>{t("dec_h")}</h2>
+        <p className="d">{t("dec_d")}</p>
         <ul className="dec-list">
-          {r.decisions.map((d) => <li key={d}>{d}</li>)}
+          {r.decisions.map((d) => <li key={d} dir="auto">{d}</li>)}
         </ul>
       </article>
       <article className="card" id="messages">
-        <h2>Messages</h2>
-        <p className="d">What each message did to the plan, and why.</p>
+        <h2>{t("msgs_h")}</h2>
+        <p className="d">{t("msgs_d")}</p>
         <div className="tblwrap">
           <table>
-            <thead><tr><th>#</th><th>From</th><th>Message</th><th>Status</th></tr></thead>
+            <thead><tr><th>#</th><th>{t("c_from")}</th><th>{t("c_msg")}</th><th>{t("c_status")}</th></tr></thead>
             <tbody>
               {rows.map(({ m, status, why }) => (
                 <tr key={m.id}>
                   <td className="n">{m.id}</td>
-                  <td>{title(m.sender)}{m.live && <span className="why">live update</span>}</td>
-                  <td><span className="txt">{m.text}</span><span className="why">{why}</span></td>
-                  <td><span className={`pill ${STATUS_PILL[status]}`}>{STATUS_LABEL[status]}</span></td>
+                  <td dir="auto">{m.sender}{m.live && <span className="why">{t("live_update")}</span>}</td>
+                  <td><span className="txt" dir="auto">{m.text}</span><span className="why" dir="auto">{why}</span></td>
+                  <td><span className={`pill ${STATUS_PILL[status]}`}>{t(`st_${status}`)}</span></td>
                 </tr>
               ))}
-              {!rows.length && <tr><td colSpan={4} className="empty-row">{q ? `No messages match "${q}"` : "No messages yet."}</td></tr>}
+              {!rows.length && <tr><td colSpan={4} className="empty-row">{q ? t("no_msgs_q", { q }) : t("no_msgs")}</td></tr>}
             </tbody>
           </table>
         </div>

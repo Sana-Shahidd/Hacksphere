@@ -6,6 +6,7 @@ GET  /api/state   last saved result (or {"empty": true})
 GET  /api/sample  the demo message pack
 POST /api/run     {"text": "...", "mode": "auto|new|update"}  -> result, or {"error", "trace_text"}
 POST /api/reset   forget the current operation
+GET  /api/download/report.html | trace.txt | plan.json   saved outputs, as attachments
 Anything else serves the built React app from web/dist.
 """
 import json, mimetypes, os, shutil, sys, threading
@@ -51,6 +52,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(404, {"error": "No sample pack."})
             with open(SAMPLE, encoding="utf-8") as f:
                 return self.send_json(200, {"text": f.read()})
+        if path.startswith("/api/download/"):
+            return self.send_download(path.rsplit("/", 1)[-1])
         if path.startswith("/api/"):
             return self.send_json(404, {"error": "Unknown endpoint."})
         self.serve_static(path)
@@ -84,6 +87,22 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 RUN_LOCK.release()
         self.send_json(404, {"error": "Unknown endpoint."})
+
+    def send_download(self, name):
+        """Hand over one of the files the planner writes to out/, as an attachment."""
+        types = {"report.html": "text/html; charset=utf-8", "trace.txt": "text/plain; charset=utf-8",
+                 "plan.json": "application/json; charset=utf-8"}
+        file = os.path.join(ROOT, relief.OUT, name)
+        if name not in types or not os.path.isfile(file):
+            return self.send_json(404, {"error": "Nothing to download yet. Build a plan first."})
+        with open(file, "rb") as f:
+            body = f.read()
+        self.send_response(200)
+        self.send_header("Content-Type", types[name])
+        self.send_header("Content-Disposition", f'attachment; filename="relief-{name}"')
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def serve_static(self, path):
         if not os.path.isdir(DIST):

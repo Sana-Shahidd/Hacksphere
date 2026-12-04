@@ -15,6 +15,8 @@
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --side: 248px;
+  --green-ink: #065f46; --green-line: #a7f3d0; --rose-line: #fecdd3; --blue-line: #bfdbfe;
+  --code-ink: #475569; --chip-line: #cbd5e1; --hover-wash: #eff6ff;
 
   /* Lighting shifts per view: the accent colour eases between scenes */
   --glow: #3b82f6;
@@ -100,13 +102,13 @@
   .view.in { animation: dashViewIn 0.85s var(--ease); }
 
   .banner {
-    display: flex; gap: 10px; align-items: center; background: var(--green-soft); color: #065f46; border: 1px solid #a7f3d0;
+    display: flex; gap: 10px; align-items: center; background: var(--green-soft); color: var(--green-ink); border: 1px solid var(--green-line);
     border-radius: 14px; padding: 12px 16px; font-weight: 500; margin-bottom: 18px;
   }
   .banner .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); flex: none; }
-  .banner.bad { background: var(--rose-soft); color: var(--rose-ink); border-color: #fecdd3; }
+  .banner.bad { background: var(--rose-soft); color: var(--rose-ink); border-color: var(--rose-line); }
   .banner.bad .dot { background: var(--rose); }
-  .banner.info { background: var(--blue-soft); color: var(--blue-ink); border-color: #bfdbfe; }
+  .banner.info { background: var(--blue-soft); color: var(--blue-ink); border-color: var(--blue-line); }
   .banner.info .dot { background: var(--blue); }
   .pre { white-space: pre-wrap; }
   .err-trace { margin-bottom: 18px; }
@@ -134,7 +136,7 @@
   .d { color: var(--mute); font-size: 14px; margin-bottom: 18px; }
   .metric .lab { color: var(--mute); font-size: 14px; font-weight: 500; }
   .metric .val { font: 800 clamp(24px, 2.4vw, 32px)/1.15 var(--head); letter-spacing: -0.04em; margin: 8px 0 10px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-  .pill { display: inline-block; font-size: 12.5px; font-weight: 600; padding: 2px 11px; border-radius: 99px; background: var(--green-soft); color: #065f46; white-space: nowrap; }
+  .pill { display: inline-block; font-size: 12.5px; font-weight: 600; padding: 2px 11px; border-radius: 99px; background: var(--green-soft); color: var(--green-ink); white-space: nowrap; }
   .pill.warn { background: var(--amber-soft); color: var(--amber-ink); }
   .pill.bad { background: var(--rose-soft); color: var(--rose-ink); }
   .pill.info { background: var(--blue-soft); color: var(--blue-ink); }
@@ -152,7 +154,7 @@
   .btn.ghost { background: var(--white); color: var(--ink); border: 1px solid var(--line); }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; color: var(--mute); font-size: 13.5px; }
   .chip {
-    font: 500 13px var(--body); border: 1px dashed #cbd5e1; background: none; color: var(--blue-ink); padding: 4px 13px;
+    font: 500 13px var(--body); border: 1px dashed var(--chip-line); background: none; color: var(--blue-ink); padding: 4px 13px;
     border-radius: 99px; cursor: pointer; text-align: start; transition: background 0.3s;
   }
   .chip:hover:not(:disabled) { background: var(--blue-soft); }
@@ -218,10 +220,10 @@
 
   /* ---------- Trace ---------- */
   .call { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; background: var(--pearl); min-width: 0; }
-  .call.failed { border-color: #fecdd3; }
+  .call.failed { border-color: var(--rose-line); }
   .call .h { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; font-size: 13.5px; }
   .call .h .tk { margin-inline-start: auto; color: var(--mute); font-variant-numeric: tabular-nums; }
-  .call code { display: block; font: 12.5px/1.55 ui-monospace, Menlo, monospace; color: #475569; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; margin-bottom: 8px; }
+  .call code { display: block; font: 12.5px/1.55 ui-monospace, Menlo, monospace; color: var(--code-ink); white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; margin-bottom: 8px; }
   .call code.full { max-height: 340px; overflow: auto; background: var(--white); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
   .tot { text-align: end; color: var(--mute); font-size: 14px; margin-top: 6px; }
   .tot b { color: var(--ink); }

@@ -1,4 +1,15 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: #f8fafc; }
+html[data-theme="dark"] body { background: #0b1120; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Urdu: Nastaliq needs generous line height; numbers and code stay in the Latin face. */
+html[lang="ur"] body { --urdu: "Noto Nastaliq Urdu", serif; }
+html[lang="ur"] :is(h1, h2, h3, p, li, label, .lab, .navb, .kicker, .banner, .pill, .chip, .btn, .seg button, .d, .scene-label,
+  .eyebrow, .hero-title, .section-title, .hero-subtitle, .section-subtitle, .brand, .chart-sub, .legend, th, .why) {
+  font-family: var(--urdu);
+  letter-spacing: 0 !important;
+}
+html[lang="ur"] :is(p, li, .d, .banner, .why, .hero-subtitle, .section-subtitle, .chart-sub) { line-height: 2.1; }
+html[lang="ur"] :is(h1, h2, h3, .hero-title, .section-title, .steps h3) { line-height: 1.8 !important; }

@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from "react";
-import { fig, messageRows, totals } from "../derive";
+import { DownloadMenu, LangSwitch, ReadAloud, ThemeToggle } from "../components/Toolbar";
+import { fig, messageRows, totals, whyText } from "../derive";
 import { bind, bindAll, reduced } from "../fx";
 import { num, rs } from "../format";
+import { plural, useI18n } from "../i18n";
 import { PLATE_ICONS } from "../intro/icons";
+import type { Theme } from "../prefs";
 import type { Info, Mode, Result } from "../types";
+import { Charts } from "./Charts";
 import { Feed } from "./Feed";
 import { Budget, DailyPlan, Decisions, Metrics, Trace, Warnings } from "./Sections";
 import { Story, type Layer } from "./Story";
 import "./dashboard.css";
+import "./dashboard-extra.css";
 
 const VIEWS = ["overview", "ops", "budget", "dec"] as const;
 type View = (typeof VIEWS)[number];
-const NAV: Record<View, string> = { overview: "Overview", ops: "Operations", budget: "Budget", dec: "Decisions" };
-const TITLE: Record<View, string> = { overview: "Relief overview", ops: "Operations", budget: "Budget", dec: "Decisions" };
 const PLATE: Record<View, { x: number; y: number; c: string }> = {
   overview: { x: 0, y: 0, c: "#3b82f6" },
   ops: { x: 1, y: 0, c: "#10b981" },
@@ -28,9 +31,18 @@ interface Props {
   onRun: (text: string, mode: Mode) => Promise<boolean>;
   onReset: () => void;
   onIntro: () => void;
+  theme: Theme;
+  onTheme: () => void;
 }
 
-export function Dashboard({ result: r, info, busy, error, onRun, onReset, onIntro }: Props) {
+export function Dashboard({ result: r, info, busy, error, onRun, onReset, onIntro, theme, onTheme }: Props) {
+  const { t } = useI18n();
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    if (!note) return;
+    const id = setTimeout(() => setNote(""), 6000);
+    return () => clearTimeout(id);
+  }, [note]);
   const root = useRef<HTMLDivElement>(null);
   const scene = useRef<HTMLDivElement>(null);
   const iso = useRef<HTMLDivElement>(null);
@@ -110,8 +122,8 @@ export function Dashboard({ result: r, info, busy, error, onRun, onReset, onIntr
   }, [r]);
 
   useEffect(() => {
-    document.title = `Flood Relief Planner · ${TITLE[view]}`;
-  }, [view]);
+    document.title = `${t("brand")} · ${t(`title_${view}`)}`;
+  }, [view, t]);
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setDrawer(false);
@@ -127,38 +139,38 @@ export function Dashboard({ result: r, info, busy, error, onRun, onReset, onIntr
     root.current?.querySelector(`.view[data-view="${v}"]`)?.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" });
   }
 
-  const t = r ? totals(r) : null;
+  const k = r ? totals(r) : null;
   const rows = r ? messageRows(r) : [];
   const flagged = rows.filter((x) => x.status === "rejected" || x.status === "superseded" || x.status === "manual").length;
   const matches = r && q
-    ? { msgs: rows.filter(({ m, why }) => `${m.sender} ${m.text} ${why}`.toLowerCase().includes(q)).length,
-        trace: r.trace.filter((c) => `${c.input}\n${c.output}`.toLowerCase().includes(q)).length }
+    ? { m: rows.filter((row) => `${row.m.sender} ${row.m.text} ${whyText(row, t)}`.toLowerCase().includes(q)).length,
+        t: r.trace.filter((c) => `${c.input}\n${c.output}`.toLowerCase().includes(q)).length }
     : null;
 
   const layers: Layer[] = [
-    { label: "Messages", value: r ? `${num(r.messages.length)} read` : "—", color: "#60a5fa" },
-    { label: "Headcount", value: r ? `${num(fig(r, "families"))} families` : "—", color: "#34d399" },
-    { label: "Committed", value: t ? rs(t.spent) : "—", color: "#fbbf24" },
-    { label: "Plan", value: t ? `${t.passed}/${t.checks.length} checks` : "—", color: "#a5b4fc" },
+    { label: t("lay1"), value: r ? t("lay_read", { n: num(r.messages.length) }) : "—", color: "#60a5fa" },
+    { label: t("lay2"), value: r ? t("lay_fam", { n: num(fig(r, "families")) }) : "—", color: "#34d399" },
+    { label: t("lay3"), value: k ? rs(k.spent) : "—", color: "#fbbf24" },
+    { label: t("lay4"), value: k ? t("lay_checks", { p: k.passed, c: k.checks.length }) : "—", color: "#a5b4fc" },
   ];
 
   const banner = error
     ? { bad: true, text: error.message }
     : !r
-      ? { bad: false, text: "No active plan. Paste field messages below or load the demo pack to build one." }
-      : t!.allOk
-        ? { bad: false, text: `Plan valid · ${t!.passed}/${t!.checks.length} checks PASS · ${r.kind === "UPDATE" ? "updated" : "built"} from ${r.messages.length} messages` }
-        : { bad: true, text: `Plan has failures: ${t!.checks.filter(([, ok]) => !ok).map(([n]) => n).join(", ")}` };
+      ? { bad: false, text: t("b_none") }
+      : k!.allOk
+        ? { bad: false, text: t("b_ok", { p: k!.passed, c: k!.checks.length, how: t(r.kind === "UPDATE" ? "how_updated" : "how_built"), n: r.messages.length }) }
+        : { bad: true, text: t("b_fail", { list: k!.checks.filter(([, ok]) => !ok).map(([n]) => t(n)).join(", ") }) };
 
   return (
     <div className="dash-root" data-view={view} ref={root}>
       <div className="ambient" aria-hidden="true" />
 
       <div className="topbar">
-        <button className="menu-btn" type="button" aria-label={drawer ? "Close menu" : "Open menu"} aria-expanded={drawer} onClick={() => setDrawer(!drawer)}>
+        <button className="menu-btn" type="button" aria-label={t(drawer ? "close_menu" : "open_menu")} aria-expanded={drawer} onClick={() => setDrawer(!drawer)}>
           <span /><span /><span />
         </button>
-        <div className="brand-sm">Flood Relief Planner</div>
+        <div className="brand-sm">{t("brand")}</div>
       </div>
       {drawer && <div className="scrim" onClick={() => setDrawer(false)} />}
 
@@ -170,10 +182,10 @@ export function Dashboard({ result: r, info, busy, error, onRun, onReset, onIntr
               <path d="M17 7c-4 5.5-6.5 9-6.5 12.3a6.5 6.5 0 0013 0C23.5 16 21 12.5 17 7z" fill="#60a5fa" />
               <path d="M14.5 20.5a2.8 2.8 0 002.6 2.6" stroke="#0f172a" strokeWidth="1.6" strokeLinecap="round" fill="none" />
             </svg>
-            <span>Flood Relief<br />Planner</span>
+            <span>{t("brand")}</span>
           </div>
 
-          <div className="scene" ref={scene} role="group" aria-label="Views">
+          <div className="scene" ref={scene} role="group" aria-label={t("views")}>
             <div className="iso" ref={iso}>
               {VIEWS.map((v) => (
                 <button
@@ -192,22 +204,22 @@ export function Dashboard({ result: r, info, busy, error, onRun, onReset, onIntr
               ))}
             </div>
           </div>
-          <p className="scene-label" aria-hidden="true">{NAV[hover ?? view]}</p>
+          <p className="scene-label" aria-hidden="true">{t(`nav_${hover ?? view}`)}</p>
 
-          <nav aria-label="Sections">
+          <nav aria-label={t("views")}>
             {VIEWS.map((v) => (
               <button key={v} className="navb" type="button" aria-current={view === v ? "page" : undefined} onClick={() => show(v)}>
-                <span>{NAV[v]}</span>
-                {v === "ops" && r && <small>{t!.calls}</small>}
+                <span>{t(`nav_${v}`)}</span>
+                {v === "ops" && r && <small>{k!.calls}</small>}
                 {v === "dec" && r && <small>{flagged}</small>}
               </button>
             ))}
-            <button className="navb" type="button" onClick={onIntro}><span>← Animated intro</span></button>
+            <button className="navb" type="button" onClick={onIntro}><span>{t("nav_intro")}</span></button>
           </nav>
 
           <div className="side-note">
-            <b>{r ? `${r.plan.days.length}-day operation` : "No operation yet"}</b>
-            <span>{info?.model ? `Reads with ${info.model}` : "Live state from out/state.json"}{r ? ` · ${r.runs.length} run${r.runs.length === 1 ? "" : "s"}` : ""}</span>
+            <b>{r ? t("side_days", { n: r.plan.days.length }) : t("side_none")}</b>
+            <span>{info?.model ? t("side_reads", { model: info.model }) : t("side_state")}{r ? ` · ${plural(t, "runs", r.runs.length)}` : ""}</span>
           </div>
         </aside>
 
@@ -215,34 +227,42 @@ export function Dashboard({ result: r, info, busy, error, onRun, onReset, onIntr
           <div className="wrap">
             <header>
               <div className="titles">
-                <p className="kicker">Flood relief operations</p>
-                <h1>{TITLE[view]}</h1>
+                <p className="kicker">{t("kicker")}</p>
+                <h1>{t(`title_${view}`)}</h1>
               </div>
               <div className="tools">
                 <label className="search">
                   <span aria-hidden="true">⌕</span>
-                  <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search messages and trace" aria-label="Search messages and trace" disabled={!r} />
-                  {matches && <small>{matches.msgs} msg · {matches.trace} trace</small>}
+                  <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("search")} disabled={!r} />
+                  {matches && <small>{t("search_count", { m: matches.m, t: matches.t })}</small>}
                 </label>
+                <div className="toolbar">
+                  <LangSwitch />
+                  <ReadAloud result={r} onNote={setNote} />
+                  <DownloadMenu result={r} />
+                  <ThemeToggle theme={theme} onToggle={onTheme} />
+                </div>
               </div>
             </header>
+            {note && <div className="banner info toast" role="status"><span className="dot" />{note}</div>}
 
             <section className="view" data-view="overview">
               <div className={`banner ${banner.bad ? "bad" : ""}`} role="status">
                 <span className="dot" />
-                <span className="pre">{busy ? "Reading messages and re-planning…" : banner.text}</span>
+                <span className="pre">{busy ? t("b_busy") : banner.text}</span>
               </div>
               {error?.trace && (
-                <details className="card err-trace"><summary>Failure trace</summary><pre>{error.trace}</pre></details>
+                <details className="card err-trace"><summary>{t("fail_trace")}</summary><pre dir="ltr">{error.trace}</pre></details>
               )}
-              {t && (
+              {k && (
                 <div className="chips">
-                  {t.checks.map(([name, ok], i) => (
-                    <span key={name} className={`pill ${ok ? "" : "bad"}`}>{ok ? "✓ PASS" : "✗ FAIL"} {i + 1}. {name}</span>
+                  {k.checks.map(([name, ok], i) => (
+                    <span key={name} className={`pill ${ok ? "" : "bad"}`}>{ok ? "✓" : "✗"} {t(ok ? "pass" : "fail")} {i + 1}. {t(name)}</span>
                   ))}
                 </div>
               )}
               <Metrics r={r} />
+              {r && <Charts r={r} />}
               <div className={busy ? "busy" : ""}><Feed hasPlan={!!r} busy={busy} onRun={onRun} onReset={onReset} /></div>
               {r && <Warnings r={r} />}
               <Story ref={story} layers={layers} />

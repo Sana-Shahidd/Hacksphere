@@ -30,6 +30,18 @@ under reduced-motion settings.
 
 In the feed: paste messages, upload a .txt or click **Load demo**, then **Build plan**.
 
+Header tools (dashboard; language and theme also on the intro):
+- **EN / اردو / Roman** — the whole interface in English, Urdu (right-to-left, Nastaliq) or Roman Urdu.
+  Message text and the planner's rule reasons stay as written.
+- **Read aloud** — speaks a short plan summary in the chosen language (browser speech). If the device has no
+  Urdu voice it says so and reads the English summary.
+- **Download** — print / save as PDF (print layout), the full HTML report, the daily plan as CSV (Excel),
+  plan data as JSON, and the model trace.
+- **Light / Dark** — remembered per browser; defaults to the system setting.
+
+**At a glance** charts: camp occupancy against capacity, spending by day stacked by use, and what happened to
+each message. Hover for exact values; every chart has a table view.
+
 API: `GET /api/state`, `GET /api/sample`, `POST /api/run {"text", "mode": "auto|new|update"}`, `POST /api/reset`.
 A demo pack is in `samples/demo-pack.txt`.
 

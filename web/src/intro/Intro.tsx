@@ -1,28 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LangSwitch, ThemeToggle } from "../components/Toolbar";
 import { fig, totals } from "../derive";
 import { animateNumber, reduced } from "../fx";
-import { num, rs, title } from "../format";
+import { num, rs } from "../format";
+import { useI18n } from "../i18n";
+import type { Theme } from "../prefs";
 import type { Result } from "../types";
 import { AREA_ICONS, Arrow, Bolt, Chip } from "./icons";
 import "./intro.css";
 
 const AREAS = ["shelter", "food", "transport", "medical", "budget", "shifts"];
-const BUBBLES = [
-  "District · Family count",
-  "Supplier · Ration price",
-  "Roman Urdu · Kal raat update",
-  "Transport · Trucks & van",
-  "Donor · Fund release",
-  "Medical · Doctor hours",
-  "Village · Bridge closed",
-];
 
 interface Props {
   result: Result | null;
   onEnter: () => void;
+  theme: Theme;
+  onTheme: () => void;
 }
 
-export function Intro({ result, onEnter }: Props) {
+export function Intro({ result, onEnter, theme, onTheme }: Props) {
+  const { t: tr } = useI18n();
   const root = useRef<HTMLDivElement>(null);
   const fill = useRef<HTMLDivElement>(null);
   const budgetEl = useRef<HTMLDivElement>(null);
@@ -46,8 +43,8 @@ export function Intro({ result, onEnter }: Props) {
   }, []);
 
   useEffect(() => {
-    document.title = "Flood Relief Planner · Messages in, valid plan out";
-  }, []);
+    document.title = `${tr("brand")} · ${tr("i_doc_title")}`;
+  }, [tr]);
 
   useEffect(() => {
     const el = root.current!;
@@ -152,7 +149,7 @@ export function Intro({ result, onEnter }: Props) {
           <div className="intro-progress-fill" ref={fill} />
         </div>
         <button type="button" className="skip-btn" onClick={skip}>
-          Skip Intro →
+          {tr("i_skip")}
         </button>
       </div>
 
@@ -165,21 +162,23 @@ export function Intro({ result, onEnter }: Props) {
           <header className="navbar intro-step" data-step="1">
             <a href="#hero" className="brand" onClick={jump("#hero")}>
               <span className="brand-tile"><Bolt /></span>
-              <span className="brand-name">Flood Relief Planner</span>
-              <span className="brand-tag">Agentic · Rule-checked</span>
+              <span className="brand-name">{tr("brand")}</span>
+              <span className="brand-tag">{tr("i_tag")}</span>
             </a>
-            <nav className="nav-links" aria-label="Primary">
-              <a href="#hero" onClick={jump("#hero")}>Signal Vortex</a>
-              <a href="#dashboard" onClick={jump("#dashboard")}>Live Plan</a>
-              <a href="#capabilities" onClick={jump("#capabilities")}>Validator</a>
-              <a href="#cta-finale" onClick={jump("#cta-finale")}>Launch</a>
+            <nav className="nav-links" aria-label={tr("views")}>
+              <a href="#hero" onClick={jump("#hero")}>{tr("i_nav1")}</a>
+              <a href="#dashboard" onClick={jump("#dashboard")}>{tr("i_nav2")}</a>
+              <a href="#capabilities" onClick={jump("#capabilities")}>{tr("i_nav3")}</a>
+              <a href="#cta-finale" onClick={jump("#cta-finale")}>{tr("i_nav4")}</a>
             </nav>
             <div className="nav-actions">
+              <LangSwitch />
+              <ThemeToggle theme={theme} onToggle={onTheme} />
               <button type="button" className="btn btn--ghost" onClick={() => setPlayKey((k) => k + 1)}>
-                Replay Intro
+                {tr("i_replay")}
               </button>
               <button type="button" className="btn btn--primary" onClick={onEnter}>
-                Open planner
+                {tr("i_open")}
               </button>
             </div>
           </header>
@@ -187,25 +186,22 @@ export function Intro({ result, onEnter }: Props) {
           {/* Stage 1: field messages swirl into the AI core, six areas check in */}
           <section className="hero" id="hero">
             <div className="hero-center">
-              <p className="eyebrow intro-step" data-step="1">Autonomous flood relief intelligence</p>
+              <p className="eyebrow intro-step" data-step="1">{tr("i_eyebrow")}</p>
               <h1 className="hero-title intro-step" data-step="2">
-                <span className="title-line">Turn Field Messages</span>
+                <span className="title-line">{tr("i_t1")}</span>
                 <span className="title-line title-line--with-badge">
-                  <span>Into</span>
+                  <span>{tr("i_t2")}</span>
                   <span className="hero-icon-badge" aria-hidden="true"><Bolt /></span>
-                  <span>Relief Plans</span>
+                  <span>{tr("i_t3")}</span>
                 </span>
               </h1>
-              <p className="hero-subtitle intro-step" data-step="3">
-                Messages in. Valid plan out. District orders, supplier quotes and Roman Urdu updates from the villages
-                converge into a five-day plan that passes six hard checks.
-              </p>
+              <p className="hero-subtitle intro-step" data-step="3">{tr("i_sub")}</p>
             </div>
 
             <div className="vortex-stage intro-step" data-step="3">
               <div className="bubble-field" aria-hidden="true">
-                {BUBBLES.map((b, i) => (
-                  <div key={b} className={`msg-bubble b${i + 1}`}>{b}</div>
+                {[1, 2, 3, 4, 5, 6, 7].map((i) => (
+                  <div key={i} className={`msg-bubble b${i}`}>{tr(`i_b${i}`)}</div>
                 ))}
               </div>
               <div className="circuit-core" aria-hidden="true">
@@ -221,7 +217,7 @@ export function Intro({ result, onEnter }: Props) {
                       {AREA_ICONS[a]}
                       <span className="check-badge">✓</span>
                     </div>
-                    <span>{title(a)}</span>
+                    <span>{tr(a)}</span>
                   </div>
                 ))}
               </div>
@@ -231,76 +227,73 @@ export function Intro({ result, onEnter }: Props) {
           {/* Stage 2: live plan preview, fed from the real plan when there is one */}
           <section className="section-preview" id="dashboard">
             <div className="section-header reveal">
-              <p className="eyebrow">Relief execution engine</p>
+              <p className="eyebrow">{tr("i_s2_eyebrow")}</p>
               <h2 className="section-title">
-                Where Messy Signals Meet <span className="text-accent">Intelligence</span>
+                {tr("i_s2_t1")} <span className="text-accent">{tr("i_s2_t2")}</span>
               </h2>
-              <p className="section-subtitle">
-                One model call reads English and Roman Urdu updates. Plain Python resolves who may change what, plans every
-                camp and day, and blocks unsafe proposals.
-              </p>
+              <p className="section-subtitle">{tr("i_s2_sub")}</p>
             </div>
 
             <div className="dashboard-shell reveal">
               <aside className="dash-sidebar">
                 <div className="dash-brand">
                   <span className="brand-tile brand-tile--sm"><Bolt /></span>
-                  <span>Relief Core</span>
+                  <span>{tr("i_core")}</span>
                 </div>
-                <span className="dash-menu-label">Pipeline</span>
+                <span className="dash-menu-label">{tr("i_pipeline")}</span>
                 <ul className="dash-nav">
-                  <li className="active">Plan Overview</li>
-                  <li>Daily Operations</li>
-                  <li>Model Trace ({t?.calls ?? 1} call{t?.calls === 1 ? "" : "s"})</li>
-                  <li>Rejection Guard</li>
+                  <li className="active">{tr("i_m1")}</li>
+                  <li>{tr("i_m2")}</li>
+                  <li>{tr("i_m3", { n: t?.calls ?? 1 })}</li>
+                  <li>{tr("i_m4")}</li>
                 </ul>
               </aside>
               <div className="dash-main">
                 <div className="dash-topbar">
                   <div className="dash-search">
                     <span className="status-dot status-dot--emerald pulse-dot" />
-                    <span>State synced · out/state.json</span>
+                    <span dir="ltr">{tr("i_synced")}</span>
                   </div>
                   <span className={`badge-chip--emerald ${t && !t.allOk ? "is-bad" : ""}`}>
-                    {t ? `${t.passed} / ${t.checks.length} Checks ${t.allOk ? "PASS" : "— see failures"}` : "6 / 6 Checks PASS"}
+                    {tr(t && !t.allOk ? "i_checks_bad" : "i_checks", { p: t?.passed ?? 6, c: t?.checks.length ?? 6 })}
                   </span>
                 </div>
                 <div className="dash-greeting">
                   <div>
-                    <h3>{result ? `${num(result.plan.days.length)}-Day Relief Plan` : "Autonomous Relief Plan"}</h3>
+                    <h3>{result ? tr("i_plan_t", { n: result.plan.days.length }) : tr("i_plan_t0")}</h3>
                     <p>
                       {result
-                        ? `${num(result.messages.length)} messages · ${num(fig(result, "families"))} families · ${num(fig(result, "people"))} people`
-                        : "Families · camps · funds · vehicles · volunteers"}
+                        ? tr("i_plan_sub", { m: num(result.messages.length), f: num(fig(result, "families")), p: num(fig(result, "people")) })
+                        : tr("i_plan_sub0")}
                     </p>
                   </div>
                   <div className="live-toast">
                     <span className="status-dot status-dot--emerald" />
-                    <span>{result?.decisions.find((d) => /newest/.test(d)) ?? "Newest price wins; higher family count wins"}</span>
+                    <span dir="auto">{result?.decisions.find((d) => /newest/.test(d)) ?? tr("i_toast0")}</span>
                   </div>
                 </div>
                 <div className="dash-kpis">
                   <div className="dash-kpi-card">
-                    <span className="dash-kpi-label">Families Sheltered</span>
+                    <span className="dash-kpi-label">{tr("i_k1")}</span>
                     <strong className="dash-kpi-val">
-                      {result ? num(result.plan.days[0]?.shelter.reduce((s, r) => s + Number(r.families ?? 0), 0) ?? 0) : "Camp Fit"}
+                      {result ? num(result.plan.days[0]?.shelter.reduce((s, r) => s + Number(r.families ?? 0), 0) ?? 0) : tr("i_k1v")}
                     </strong>
-                    <span className="dash-kpi-delta positive">Camp capacity never exceeded</span>
+                    <span className="dash-kpi-delta positive">{tr("i_k1d")}</span>
                   </div>
                   <div className="dash-kpi-card">
-                    <span className="dash-kpi-label">Ration per Day</span>
-                    <strong className="dash-kpi-val">{result ? `${num(fig(result, "ration kg per day"))} kg` : "Auto-Sized"}</strong>
-                    <span className="dash-kpi-delta">Families × kg per family</span>
+                    <span className="dash-kpi-label">{tr("i_k2")}</span>
+                    <strong className="dash-kpi-val">{result ? `${num(fig(result, "ration kg per day"))} ${tr("kg")}` : tr("i_k2v")}</strong>
+                    <span className="dash-kpi-delta">{tr("i_k2d")}</span>
                   </div>
                   <div className="dash-kpi-card">
-                    <span className="dash-kpi-label">Funds Left</span>
-                    <strong className="dash-kpi-val">{t ? rs(t.left) : "Within Pools"}</strong>
-                    <span className="dash-kpi-delta positive">Money never crosses pools</span>
+                    <span className="dash-kpi-label">{tr("i_k3")}</span>
+                    <strong className="dash-kpi-val" dir="ltr">{t ? rs(t.left) : tr("i_k3v")}</strong>
+                    <span className="dash-kpi-delta positive">{tr("i_k3d")}</span>
                   </div>
                   <div className="dash-kpi-card">
-                    <span className="dash-kpi-label">Rejected Updates</span>
-                    <strong className="dash-kpi-val">{result ? num(result.rejected.length) : "Guarded"}</strong>
-                    <span className="dash-kpi-delta positive">Each with the rule it broke</span>
+                    <span className="dash-kpi-label">{tr("i_k4")}</span>
+                    <strong className="dash-kpi-val">{result ? num(result.rejected.length) : tr("i_k4v")}</strong>
+                    <span className="dash-kpi-delta positive">{tr("i_k4d")}</span>
                   </div>
                 </div>
               </div>
@@ -310,48 +303,48 @@ export function Intro({ result, onEnter }: Props) {
           {/* Stage 3: capability bento */}
           <section className="section-capabilities" id="capabilities">
             <div className="section-header reveal">
-              <p className="eyebrow">Platform capabilities</p>
-              <h2 className="section-title">Built for Zero-Hallucination Planning</h2>
+              <p className="eyebrow">{tr("i_s3_eyebrow")}</p>
+              <h2 className="section-title">{tr("i_s3_t")}</h2>
             </div>
             <div className="bento-grid">
               <article className="bento-card reveal">
                 <div className="bento-visual">
                   <div className="stream-pill">
                     <span className="status-dot status-dot--emerald pulse-dot" />
-                    Live Signal Stream
+                    {tr("i_stream")}
                   </div>
                   <div className="stream-toast">
-                    <strong>Conflict Intercepted</strong>
-                    <span>
-                      {firstRejected ? firstRejected.reason.replace(/^Rule broken: /, "") : "3,000 kg load > 1,500 kg truck"} → <em>REJECTED</em>
+                    <strong>{tr("i_conflict")}</strong>
+                    <span dir="auto">
+                      {firstRejected ? firstRejected.reason.replace(/^Rule broken: /, "") : tr("i_conflict_ex")} → <em>{tr("i_rejected")}</em>
                     </span>
                   </div>
                 </div>
-                <h3>Real-Time Conflict Guard</h3>
-                <p>Proposals never change facts. Each is checked against weight, road and fund rules and rejected with the exact rule it broke.</p>
+                <h3>{tr("i_c1_t")}</h3>
+                <p>{tr("i_c1_d")}</p>
               </article>
 
               <article className="bento-card reveal">
                 <div className="bento-visual">
-                  <div className="model-number" ref={budgetEl}>{t ? "Rs 0" : "100% Code Math"}</div>
-                  <span className="delta-badge">Zero LLM arithmetic</span>
-                  <div className="formula-pill">Food + Medical + Shelter + Transport</div>
+                  <div className="model-number" ref={budgetEl} dir="ltr">{t ? "Rs 0" : tr("i_math")}</div>
+                  <span className="delta-badge">{tr("i_zero")}</span>
+                  <div className="formula-pill">{tr("i_formula")}</div>
                 </div>
-                <h3>Deterministic Arithmetic</h3>
-                <p>The model only reads. Pure Python sizes rations, trips, medicine packs, shifts and fund balances, every day of the plan.</p>
+                <h3>{tr("i_c2_t")}</h3>
+                <p>{tr("i_c2_d")}</p>
               </article>
 
               <article className="bento-card reveal">
                 <div className="bento-visual bento-visual--rings">
                   <div className="ring ring--outer" />
                   <div className="ring ring--inner" />
-                  <span className="orbit-tag orbit-tag--1">Capacity ✓</span>
-                  <span className="orbit-tag orbit-tag--2">Cold chain ✓</span>
-                  <span className="orbit-tag orbit-tag--3">Funds ✓</span>
+                  <span className="orbit-tag orbit-tag--1">{tr("i_o1")}</span>
+                  <span className="orbit-tag orbit-tag--2">{tr("i_o2")}</span>
+                  <span className="orbit-tag orbit-tag--3">{tr("i_o3")}</span>
                   <div className="center-core">{t ? `${t.passed}/${t.checks.length}` : "6/6"}</div>
                 </div>
-                <h3>Six Hard Checks</h3>
-                <p>Camp capacity, fund pools, vehicle weight, road access, cold-chain medicine and volunteer hours are verified on every run.</p>
+                <h3>{tr("i_c3_t")}</h3>
+                <p>{tr("i_c3_d")}</p>
               </article>
             </div>
           </section>
@@ -359,14 +352,14 @@ export function Intro({ result, onEnter }: Props) {
           {/* Stage 4: finale */}
           <section className="cta-finale reveal" id="cta-finale">
             <div className="cta-finale__glow" aria-hidden="true" />
-            <p className="eyebrow eyebrow--light">Flood Relief Planner</p>
-            <h2 className="cta-finale__title">Messages in. Valid plan out.</h2>
-            <p className="cta-finale__sub">Every constraint verified. Every conflict logged. Ready to run your relief operation.</p>
+            <p className="eyebrow eyebrow--light">{tr("brand")}</p>
+            <h2 className="cta-finale__title">{tr("i_f_title")}</h2>
+            <p className="cta-finale__sub">{tr("i_f_sub")}</p>
             <div className="cta-finale__checks">
-              {AREAS.map((a) => <span key={a}>{title(a)} ✓</span>)}
+              {AREAS.map((a) => <span key={a}>{tr(a)} ✓</span>)}
             </div>
             <button type="button" className="btn btn--finale" onClick={onEnter}>
-              <span>Build your relief plan</span>
+              <span>{tr("i_cta")}</span>
               <Arrow />
             </button>
           </section>

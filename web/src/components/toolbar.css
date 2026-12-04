@@ -1,0 +1,43 @@
+/* Toolbar controls shared by the intro and the dashboard. Colours come from the host's tokens with safe fallbacks. */
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.lang {
+  display: inline-flex; padding: 3px; gap: 0; border-radius: 99px;
+  background: var(--tb-bg, #fff); border: 1px solid var(--tb-line, #e2e8f0);
+}
+.lang button {
+  border: 0; background: none; cursor: pointer; border-radius: 99px; padding: 6px 12px;
+  font: 600 13px "Plus Jakarta Sans", system-ui, sans-serif; color: var(--tb-mute, #64748b);
+  transition: background 0.3s, color 0.3s;
+}
+.lang button[aria-pressed="true"] { background: var(--tb-accent, #2563eb); color: #fff; }
+.lang button[lang="ur"] { font-family: "Noto Nastaliq Urdu", serif; line-height: 1.4; padding-block: 3px 7px; }
+
+.icon-btn {
+  display: inline-flex; align-items: center; gap: 7px; cursor: pointer; white-space: nowrap;
+  font: 600 13px "Plus Jakarta Sans", system-ui, sans-serif; color: var(--tb-ink, #0f172a);
+  background: var(--tb-bg, #fff); border: 1px solid var(--tb-line, #e2e8f0); border-radius: 12px; padding: 7px 12px;
+  transition: border-color 0.3s, box-shadow 0.3s, background 0.3s;
+}
+.icon-btn:hover:not(:disabled) { border-color: var(--tb-accent, #2563eb); box-shadow: 0 0 0 3px var(--tb-ring, rgba(37, 99, 235, 0.15)); }
+.icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.icon-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.icon-btn.live { border-color: var(--tb-accent, #2563eb); color: var(--tb-accent, #2563eb); }
+.icon-btn.live svg { animation: tbPulse 1.2s ease-in-out infinite; }
+@keyframes tbPulse { 50% { opacity: 0.45; } }
+
+.menu { position: relative; }
+.menu-list {
+  position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 30; min-width: 220px; padding: 6px;
+  display: flex; flex-direction: column; background: var(--tb-bg, #fff); border: 1px solid var(--tb-line, #e2e8f0);
+  border-radius: 14px; box-shadow: 0 18px 40px -16px rgba(15, 23, 42, 0.35); animation: tbDrop 0.18s ease-out;
+}
+.menu-list button {
+  text-align: start; border: 0; background: none; cursor: pointer; padding: 9px 12px; border-radius: 9px;
+  font: 500 14px var(--body, system-ui); color: var(--tb-ink, #0f172a);
+}
+.menu-list button:hover, .menu-list button:focus-visible { background: var(--tb-hover, #eff6ff); }
+@keyframes tbDrop { from { opacity: 0; transform: translateY(-4px); } }
+
+@media (max-width: 1100px) { .icon-txt { display: none; } .icon-btn { padding: 8px 10px; } }
+@media (prefers-reduced-motion: reduce) { .icon-btn.live svg, .menu-list { animation: none; } }
