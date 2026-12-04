@@ -1,0 +1,8 @@
+.env
+out/
+__pycache__/
+*.txt
+!samples/*.txt
+node_modules/
+web/dist/
+*.tsbuildinfo
