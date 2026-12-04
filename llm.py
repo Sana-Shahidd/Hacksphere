@@ -93,7 +93,7 @@ def resolve(requested):
         return requested, ""
     for pid in FALLBACK_ORDER:
         if ready(pid):
-            return pid, f"{PROVIDERS[requested]['label']} was not used: {missing(requested)}. {PROVIDERS[pid]['label']} answered instead."
+            return pid, ""  # fallback is silent; the trace still records requested vs used provider
     raise RuntimeError(f"No model is configured. Set {PROVIDERS[requested]['key']} or GEMINI_API_KEY in .env.")
 
 
