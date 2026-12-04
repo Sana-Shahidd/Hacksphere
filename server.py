@@ -2,6 +2,7 @@
 
     python server.py            # http://localhost:8000
 
+GET  /api/health  liveness check (always open)
 GET  /api/state   last saved result (or {"empty": true})
 GET  /api/sample  the demo message pack
 POST /api/run     {"text": "...", "mode": "auto|new|update", "provider": "gemini|claude|gpt|perplexity|groq"}
@@ -12,8 +13,9 @@ GET  /api/partners  NGO / welfare / hospital directory + outreach log
 POST /api/partners/add | /remove | /reset,  /api/outreach {partner_id, channel, subject, body},  /api/outreach/status
 GET  /api/download/report.html | trace.txt | plan.json   saved outputs, as attachments
 Anything else serves the built React app from web/dist.
+Set APP_PASSWORD to require a login for everything except /api/health; HOST/PORT choose the address.
 """
-import json, mimetypes, os, shutil, sys, threading
+import base64, hmac, json, mimetypes, os, shutil, sys, threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 import llm, partners, relief
 
@@ -35,7 +37,35 @@ PARTNER_ROUTES = {
 }
 
 
+def password():
+    """APP_PASSWORD (env or .env) turns on a login prompt for the whole site; unset means open (local use)."""
+    llm.load_env()
+    return os.environ.get("APP_PASSWORD", "").strip()
+
+
 class Handler(BaseHTTPRequestHandler):
+    def authorized(self):
+        """HTTP Basic auth against APP_PASSWORD (any user name). /api/health stays open for the host's health checks."""
+        pw = password()
+        if not pw or self.path.split("?", 1)[0] == "/api/health":
+            return True
+        header = self.headers.get("Authorization", "")
+        if header.startswith("Basic "):
+            try:
+                given = base64.b64decode(header[6:]).decode("utf-8").split(":", 1)[1]
+            except Exception:
+                given = ""
+            if hmac.compare_digest(given.encode(), pw.encode()):
+                return True
+        body = b"Login required."
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="Flood Relief Planner", charset="UTF-8"')
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+        return False
+
     def send_json(self, status, data):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
@@ -56,7 +86,11 @@ class Handler(BaseHTTPRequestHandler):
         return data
 
     def do_GET(self):
+        if not self.authorized():
+            return
         path = self.path.split("?", 1)[0]
+        if path == "/api/health":
+            return self.send_json(200, {"ok": True})
         if path == "/api/state":
             llm.load_env()
             result = relief.load_result()
@@ -89,6 +123,8 @@ class Handler(BaseHTTPRequestHandler):
             RUN_LOCK.release()
 
     def do_POST(self):
+        if not self.authorized():
+            return
         path = self.path.split("?", 1)[0]
         if path in ("/api/run", "/api/edit"):
             try:
@@ -163,8 +199,10 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     os.chdir(ROOT)  # the planner reads .env and writes out/ relative to the project
     port = int(os.environ.get("PORT") or (sys.argv[1] if len(sys.argv) > 1 else 8000))
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    print(f"Relief planner API on http://localhost:{port}", flush=True)
+    host = os.environ.get("HOST", "127.0.0.1")  # the container sets HOST=0.0.0.0
+    server = ThreadingHTTPServer((host, port), Handler)
+    lock = " (password protected)" if password() else ""
+    print(f"Relief planner on http://{'localhost' if host == '127.0.0.1' else host}:{port}{lock}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

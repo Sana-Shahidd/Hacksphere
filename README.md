@@ -69,6 +69,18 @@ A demo pack is in `samples/demo-pack.txt`.
 
 A file with 6 or more messages starts a new operation; a smaller file updates the current one.
 
+## Deploy (free, on Render)
+The repository includes a `Dockerfile` (builds the React app, runs `server.py`) and a `render.yaml` blueprint.
+
+1. Sign in at render.com with GitHub, then **New > Blueprint** and pick this repository.
+2. When asked, enter `GEMINI_API_KEY` (your key) and `APP_PASSWORD` (any password; the site asks for it).
+3. **Deploy**. The site is served at `https://flood-relief-planner.onrender.com` (or the name Render shows).
+
+Free-tier notes: the service sleeps after 15 minutes idle (first visit then takes about a minute), and its disk
+is temporary, so plans and partners added online reset when it restarts. Keys stay in Render's settings, never in git.
+The same image runs anywhere that takes a Dockerfile (Koyeb, Hugging Face Spaces, Fly.io): set `GEMINI_API_KEY`,
+`APP_PASSWORD`, and the port in `PORT`.
+
 ## How it works
 | File | Job | Model? |
 |---|---|---|
