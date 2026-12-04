@@ -41,6 +41,7 @@ export interface Message {
   relevant: boolean;
   facts: Fact[];
   live: boolean;
+  edited?: boolean;
 }
 
 export interface Rejection {
@@ -56,15 +57,40 @@ export interface Call {
   input: string;
   output: string;
   usage: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | null;
+  provider?: string;
+  requested?: string;
+  note?: string;
+}
+
+export type ProviderId = "gemini" | "claude" | "gpt" | "perplexity" | "groq";
+
+export interface Provider {
+  id: ProviderId;
+  label: string;
+  model: string | null;
+  ready: boolean;
+  /** Why it can't be used right now ("" when ready). */
+  missing: string;
+}
+
+export interface AnsweredBy {
+  requested: ProviderId;
+  used: ProviderId;
+  label: string;
+  model: string;
+  /** Set when another provider answered instead of the requested one. */
+  note: string;
 }
 
 export interface Info {
   model: string | null;
   busy: boolean;
+  providers?: Provider[];
 }
 
 export interface Result {
-  kind: "FULL RUN" | "UPDATE";
+  kind: "FULL RUN" | "UPDATE" | "EDIT";
+  answered_by?: AnsweredBy;
   plan: Plan;
   rejected: Rejection[];
   decisions: string[];

@@ -146,12 +146,13 @@ export function Trace({ r, q }: { r: Result; q: string }) {
           <div className={`call ${failed ? "failed" : ""}`} key={c.n}>
             <div className="h">
               <b>{t("call")} #{c.n}</b>
-              <span dir="ltr">{c.model}</span>
+              <span dir="ltr">{c.provider ? `${c.provider} · ` : ""}{c.model}</span>
               <span className={`pill ${failed ? "bad" : ""}`}>{failed ? t("failed") : c.area}</span>
               <span className="tk" dir="ltr">
                 prompt={c.usage?.prompt_tokens ?? "–"} · completion={c.usage?.completion_tokens ?? "–"} · total={c.usage?.total_tokens ?? "–"}
               </span>
             </div>
+            {c.note && <p className="why call-note" dir="auto">↪ {c.note}</p>}
             {isOpen ? (
               <code className="full" dir="ltr">{`INPUT:\n${c.input}\n\nOUTPUT:\n${c.output}`}</code>
             ) : (
@@ -234,7 +235,55 @@ export function Budget({ r }: { r: Result }) {
 }
 
 /* ---------- Decisions ---------- */
-export function Decisions({ r, q }: { r: Result; q: string }) {
+/** A message cell that can be edited in place and sent back through the planner. */
+function MessageCell({ id, text, why, busy, onEdit }: { id: number; text: string; why: string; busy: boolean; onEdit: (id: number, text: string) => Promise<boolean> }) {
+  const { t } = useI18n();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  if (draft === null)
+    return (
+      <>
+        <span className="txt" dir="auto">{text}</span>
+        <span className="why" dir="auto">{why}</span>
+        <button type="button" className="chip edit-btn" disabled={busy} onClick={() => setDraft(text)} aria-label={t("edit_label", { n: id })}>
+          ✎ {t("edit")}
+        </button>
+      </>
+    );
+  const changed = draft.trim() !== text.trim() && draft.trim().length > 0;
+  async function save() {
+    setSaving(true);
+    const ok = await onEdit(id, draft!);
+    setSaving(false);
+    if (ok) setDraft(null);
+  }
+  return (
+    <div className="msg-edit">
+      <textarea
+        value={draft}
+        dir="auto"
+        autoFocus
+        rows={Math.min(8, Math.max(3, Math.ceil(draft.length / 90)))}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setDraft(null);
+          if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && changed && !busy) save();
+        }}
+        aria-label={t("edit_label", { n: id })}
+        disabled={saving}
+      />
+      <p className="why">{t("edit_hint")}</p>
+      <div className="msg-edit-actions">
+        <button type="button" className="btn" onClick={save} disabled={!changed || busy}>
+          {saving ? <><span className="spinner" /> {t("reprocessing")}</> : t("save_reprocess")}
+        </button>
+        <button type="button" className="btn ghost" onClick={() => setDraft(null)} disabled={saving}>{t("cancel")}</button>
+      </div>
+    </div>
+  );
+}
+
+export function Decisions({ r, q, busy, onEdit }: { r: Result; q: string; busy: boolean; onEdit: (id: number, text: string) => Promise<boolean> }) {
   const { t } = useI18n();
   const rows = messageRows(r)
     .map((row) => ({ ...row, why: whyText(row, t) }))
@@ -258,8 +307,12 @@ export function Decisions({ r, q }: { r: Result; q: string }) {
               {rows.map(({ m, status, why }) => (
                 <tr key={m.id}>
                   <td className="n">{m.id}</td>
-                  <td dir="auto">{m.sender}{m.live && <span className="why">{t("live_update")}</span>}</td>
-                  <td><span className="txt" dir="auto">{m.text}</span><span className="why" dir="auto">{why}</span></td>
+                  <td dir="auto">
+                    {m.sender}
+                    {m.live && <span className="why">{t("live_update")}</span>}
+                    {m.edited && <span className="pill info edited-pill">{t("edited")}</span>}
+                  </td>
+                  <td><MessageCell key={m.text} id={m.id} text={m.text} why={why} busy={busy} onEdit={onEdit} /></td>
                   <td><span className={`pill ${STATUS_PILL[status]}`}>{t(`st_${status}`)}</span></td>
                 </tr>
               ))}

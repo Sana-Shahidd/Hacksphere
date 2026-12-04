@@ -1,13 +1,22 @@
 import { useEffect, useState } from "react";
-import { ApiError, getState, resetPlan, runPlan } from "./api";
+import { ApiError, editMessage, getState, resetPlan, runPlan } from "./api";
 import { Dashboard } from "./dashboard/Dashboard";
 import { useI18n } from "./i18n";
 import { Intro } from "./intro/Intro";
 import { stopSpeaking, useTheme } from "./prefs";
-import type { Info, Mode, Result } from "./types";
+import type { Info, Mode, ProviderId, Result } from "./types";
 
 type Screen = "intro" | "app";
 const screenFromHash = (): Screen => (location.hash === "#app" ? "app" : "intro");
+const PROVIDER_IDS: ProviderId[] = ["gemini", "claude", "gpt", "perplexity", "groq"];
+
+function initialProvider(): ProviderId {
+  try {
+    const saved = localStorage.getItem("relief-provider") as ProviderId | null;
+    if (saved && PROVIDER_IDS.includes(saved)) return saved;
+  } catch { /* storage unavailable */ }
+  return "gemini";
+}
 
 export default function App() {
   const { t } = useI18n();
@@ -17,6 +26,12 @@ export default function App() {
   const [info, setInfo] = useState<Info | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; trace: string } | null>(null);
+  const [provider, setProviderState] = useState<ProviderId>(initialProvider);
+
+  const setProvider = (p: ProviderId) => {
+    setProviderState(p);
+    try { localStorage.setItem("relief-provider", p); } catch { /* ignore */ }
+  };
 
   useEffect(() => {
     getState()
@@ -36,11 +51,12 @@ export default function App() {
 
   const go = (s: Screen) => { location.hash = s === "app" ? "app" : ""; };
 
-  async function run(text: string, mode: Mode) {
+  /** Run one planner job (a run or an edit) with shared busy / error handling. */
+  async function job(fn: () => Promise<Result>) {
     setBusy(true);
     setError(null);
     try {
-      setResult(await runPlan(text, mode));
+      setResult(await fn());
       return true;
     } catch (e) {
       const err = e as ApiError;
@@ -50,6 +66,9 @@ export default function App() {
       setBusy(false);
     }
   }
+
+  const run = (text: string, mode: Mode) => job(() => runPlan(text, mode, provider));
+  const edit = (id: number, text: string) => job(() => editMessage(id, text, provider));
 
   async function reset() {
     if (!confirm(t("confirm_reset"))) return;
@@ -65,6 +84,11 @@ export default function App() {
   return screen === "intro" ? (
     <Intro result={result} onEnter={() => go("app")} theme={theme} onTheme={toggle} />
   ) : (
-    <Dashboard result={result} info={info} busy={busy} error={error} onRun={run} onReset={reset} onIntro={() => go("intro")} theme={theme} onTheme={toggle} />
+    <Dashboard
+      result={result} info={info} busy={busy} error={error}
+      onRun={run} onEdit={edit} onReset={reset} onIntro={() => go("intro")}
+      theme={theme} onTheme={toggle}
+      provider={provider} onProvider={setProvider}
+    />
   );
 }

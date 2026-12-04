@@ -6,7 +6,7 @@ import { num, rs } from "../format";
 import { plural, useI18n } from "../i18n";
 import { PLATE_ICONS } from "../intro/icons";
 import type { Theme } from "../prefs";
-import type { Info, Mode, Result } from "../types";
+import type { Info, Mode, ProviderId, Result } from "../types";
 import { Charts } from "./Charts";
 import { Feed } from "./Feed";
 import { Budget, DailyPlan, Decisions, Metrics, Trace, Warnings } from "./Sections";
@@ -33,9 +33,12 @@ interface Props {
   onIntro: () => void;
   theme: Theme;
   onTheme: () => void;
+  onEdit: (id: number, text: string) => Promise<boolean>;
+  provider: ProviderId;
+  onProvider: (p: ProviderId) => void;
 }
 
-export function Dashboard({ result: r, info, busy, error, onRun, onReset, onIntro, theme, onTheme }: Props) {
+export function Dashboard({ result: r, info, busy, error, onRun, onReset, onIntro, theme, onTheme, onEdit, provider, onProvider }: Props) {
   const { t } = useI18n();
   const [note, setNote] = useState("");
   useEffect(() => {
@@ -159,7 +162,7 @@ export function Dashboard({ result: r, info, busy, error, onRun, onReset, onIntr
     : !r
       ? { bad: false, text: t("b_none") }
       : k!.allOk
-        ? { bad: false, text: t("b_ok", { p: k!.passed, c: k!.checks.length, how: t(r.kind === "UPDATE" ? "how_updated" : "how_built"), n: r.messages.length }) }
+        ? { bad: false, text: t("b_ok", { p: k!.passed, c: k!.checks.length, how: t(r.kind === "UPDATE" ? "how_updated" : r.kind === "EDIT" ? "how_edited" : "how_built"), n: r.messages.length }) }
         : { bad: true, text: t("b_fail", { list: k!.checks.filter(([, ok]) => !ok).map(([n]) => t(n)).join(", ") }) };
 
   return (
@@ -250,7 +253,13 @@ export function Dashboard({ result: r, info, busy, error, onRun, onReset, onIntr
               <div className={`banner ${banner.bad ? "bad" : ""}`} role="status">
                 <span className="dot" />
                 <span className="pre">{busy ? t("b_busy") : banner.text}</span>
+                {!busy && r?.answered_by && !error && (
+                  <span className="answered" dir="ltr">{t("answered", { label: r.answered_by.label, model: r.answered_by.model })}</span>
+                )}
               </div>
+              {!busy && !error && r?.answered_by?.note && (
+                <div className="banner info"><span className="dot" /><span dir="auto">{r.answered_by.note}</span></div>
+              )}
               {error?.trace && (
                 <details className="card err-trace"><summary>{t("fail_trace")}</summary><pre dir="ltr">{error.trace}</pre></details>
               )}
@@ -263,7 +272,7 @@ export function Dashboard({ result: r, info, busy, error, onRun, onReset, onIntr
               )}
               <Metrics r={r} />
               {r && <Charts r={r} />}
-              <div className={busy ? "busy" : ""}><Feed hasPlan={!!r} busy={busy} onRun={onRun} onReset={onReset} /></div>
+              <div className={busy ? "busy" : ""}><Feed hasPlan={!!r} busy={busy} onRun={onRun} onReset={onReset} providers={info?.providers ?? []} provider={provider} onProvider={onProvider} /></div>
               {r && <Warnings r={r} />}
               <Story ref={story} layers={layers} />
             </section>
@@ -280,7 +289,7 @@ export function Dashboard({ result: r, info, busy, error, onRun, onReset, onIntr
                   <Budget r={r} />
                 </section>
                 <section className="view" data-view="dec">
-                  <Decisions r={r} q={q} />
+                  <Decisions r={r} q={q} busy={busy} onEdit={onEdit} />
                 </section>
               </>
             )}

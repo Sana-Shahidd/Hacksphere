@@ -39,6 +39,15 @@ Header tools (dashboard; language and theme also on the intro):
   plan data as JSON, and the model trace.
 - **Light / Dark** — remembered per browser; defaults to the system setting.
 
+**Model** (feed card): Gemini, Claude, GPT, Perplexity or Groq. Add each key to `.env` (see `.env.example`).
+A provider without a key falls back to Gemini (`GEMINI_API_KEY`), then to the `LLM_*` endpoint; the app and the
+trace always say who actually answered and why. Claude uses the official Anthropic SDK (`pip install anthropic`,
+loaded only when Claude is picked) with server-side refusal fallbacks enabled; the others use their
+OpenAI-compatible endpoints with the standard library.
+
+**Edit a message** (Decisions → Messages → ✎ Edit): change the text and press **Save & re-process**. Only that
+message is re-read by the model; every other message keeps its facts, then rules and the plan are recomputed.
+
 **At a glance** charts: camp occupancy against capacity, spending by day stacked by use, and what happened to
 each message. Hover for exact values; every chart has a table view.
 

@@ -4,7 +4,9 @@
 
 GET  /api/state   last saved result (or {"empty": true})
 GET  /api/sample  the demo message pack
-POST /api/run     {"text": "...", "mode": "auto|new|update"}  -> result, or {"error", "trace_text"}
+POST /api/run     {"text": "...", "mode": "auto|new|update", "provider": "gemini|claude|gpt|perplexity|groq"}
+                  -> result (with "answered_by"), or {"error", "trace_text"}
+POST /api/edit    {"id": 3, "text": "...", "provider": ...}  re-read one edited message and re-plan
 POST /api/reset   forget the current operation
 GET  /api/download/report.html | trace.txt | plan.json   saved outputs, as attachments
 Anything else serves the built React app from web/dist.
@@ -45,7 +47,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/state":
             llm.load_env()
             result = relief.load_result()
-            info = {"model": os.environ.get("LLM_MODEL"), "busy": RUN_LOCK.locked()}
+            info = {"model": os.environ.get("LLM_MODEL"), "busy": RUN_LOCK.locked(), "providers": llm.provider_list()}
             return self.send_json(200, {**(result or {"empty": True}), "info": info})
         if path == "/api/sample":
             if not os.path.exists(SAMPLE):
@@ -58,26 +60,39 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(404, {"error": "Unknown endpoint."})
         self.serve_static(path)
 
+    def locked_call(self, fn):
+        """Run one planner job at a time; map its errors to HTTP responses."""
+        if not RUN_LOCK.acquire(blocking=False):
+            return self.send_json(409, {"error": "A run is already in progress. Try again when it finishes."})
+        try:
+            return self.send_json(200, fn())
+        except relief.RunError as e:
+            return self.send_json(422, {"error": str(e), "trace_text": e.trace_text})
+        except Exception as e:
+            return self.send_json(500, {"error": f"{type(e).__name__}: {e}"})
+        finally:
+            RUN_LOCK.release()
+
     def do_POST(self):
         path = self.path.split("?", 1)[0]
-        if path == "/api/run":
+        if path in ("/api/run", "/api/edit"):
             try:
                 data = self.read_json()
             except ValueError as e:
                 return self.send_json(400, {"error": str(e)})
+            provider = data.get("provider") or "groq"
+            if provider not in llm.PROVIDERS:
+                return self.send_json(400, {"error": f"provider must be one of {', '.join(llm.PROVIDERS)}."})
+            if path == "/api/edit":
+                try:
+                    msg_id = int(data.get("id"))
+                except (TypeError, ValueError):
+                    return self.send_json(400, {"error": "id must be a message number."})
+                return self.locked_call(lambda: relief.edit_message(msg_id, str(data.get("text", "")), provider=provider))
             text, mode = str(data.get("text", "")), data.get("mode", "auto")
             if mode not in ("auto", "new", "update"):
                 return self.send_json(400, {"error": "mode must be auto, new or update."})
-            if not RUN_LOCK.acquire(blocking=False):
-                return self.send_json(409, {"error": "A run is already in progress. Try again when it finishes."})
-            try:
-                return self.send_json(200, relief.run(text, mode))
-            except relief.RunError as e:
-                return self.send_json(422, {"error": str(e), "trace_text": e.trace_text})
-            except Exception as e:
-                return self.send_json(500, {"error": f"{type(e).__name__}: {e}"})
-            finally:
-                RUN_LOCK.release()
+            return self.locked_call(lambda: relief.run(text, mode, provider=provider))
         if path == "/api/reset":
             if not RUN_LOCK.acquire(blocking=False):
                 return self.send_json(409, {"error": "A run is in progress."})

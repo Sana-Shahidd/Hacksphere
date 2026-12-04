@@ -135,3 +135,38 @@
   .dash-root .metric { transform: none !important; }
   .dash-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ---------- Model picker, answered-by, message editing ---------- */
+.dash-root {
+  .feed-controls { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; justify-content: flex-end; }
+  .model-picker { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .model-picker label { display: flex; align-items: center; gap: 8px; }
+  .model-lbl { font: 600 13px var(--head); color: var(--mute); }
+  .select-wrap { position: relative; display: inline-flex; }
+  .select-wrap::after { content: "▾"; position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--mute); font-size: 12px; }
+  .model-picker select {
+    appearance: none; -webkit-appearance: none; max-width: 320px; cursor: pointer;
+    font: 600 13px var(--head); color: var(--ink); background: var(--white); border: 1px solid var(--line);
+    border-radius: 99px; padding: 8px 32px 8px 14px; box-shadow: var(--shadow); transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  [dir="rtl"] & .model-picker select { padding: 8px 14px 8px 32px; }
+  .model-picker select:hover:not(:disabled), .model-picker select:focus-visible { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); outline: none; }
+  .model-picker select option { color: var(--ink); background: var(--white); }
+  .model-note { font-size: 12px; color: var(--green-ink); padding-inline-start: 4px; max-width: 360px; }
+  .model-note.warn { color: var(--amber-ink); }
+
+  .banner .answered { margin-inline-start: auto; font-size: 12.5px; font-weight: 600; opacity: 0.85; white-space: nowrap; }
+  .call-note { color: var(--amber-ink); margin: -2px 0 6px; }
+
+  .edit-btn { margin-top: 8px; font-size: 12.5px; padding: 3px 11px; }
+  .edited-pill { display: block; width: fit-content; margin-top: 4px; font-size: 11.5px; }
+  .msg-edit { display: flex; flex-direction: column; gap: 6px; animation: dashRise 0.3s var(--ease); }
+  .msg-edit textarea {
+    width: 100%; resize: vertical; min-height: 72px; font: 14px/1.55 var(--body); color: var(--ink);
+    background: var(--pearl); border: 1px solid var(--blue); border-radius: 12px; padding: 10px 12px; box-shadow: 0 0 0 3px var(--blue-soft);
+  }
+  .msg-edit textarea:focus { outline: none; }
+  .msg-edit-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .msg-edit-actions .btn { padding: 8px 14px; font-size: 13px; }
+}
+@media print { .dash-root .edit-btn, .dash-root .model-picker { display: none !important; } }

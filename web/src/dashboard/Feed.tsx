@@ -2,13 +2,17 @@ import { useRef, useState } from "react";
 import { getSample } from "../api";
 import { countMessages } from "../format";
 import { plural, useI18n } from "../i18n";
-import type { Mode } from "../types";
+import type { Mode, Provider, ProviderId } from "../types";
+import { ModelPicker } from "./ModelPicker";
 
 interface Props {
   hasPlan: boolean;
   busy: boolean;
   onRun: (text: string, mode: Mode) => Promise<boolean>;
   onReset: () => void;
+  providers: Provider[];
+  provider: ProviderId;
+  onProvider: (p: ProviderId) => void;
 }
 
 const PACK_SIZE = 6;
@@ -19,7 +23,7 @@ const TRY = [
 ];
 const MODES: Mode[] = ["auto", "new", "update"];
 
-export function Feed({ hasPlan, busy, onRun, onReset }: Props) {
+export function Feed({ hasPlan, busy, onRun, onReset, providers, provider, onProvider }: Props) {
   const { t } = useI18n();
   const [text, setText] = useState("");
   const [mode, setMode] = useState<Mode>("auto");
@@ -60,12 +64,15 @@ export function Feed({ hasPlan, busy, onRun, onReset }: Props) {
           <h2>{t("feed_h")}</h2>
           <p className="d">{t("feed_d")}</p>
         </div>
+        <div className="feed-controls">
+        {providers.length > 0 && <ModelPicker providers={providers} value={provider} onChange={onProvider} disabled={busy} />}
         <div className="seg" role="group" aria-label={t("mode")}>
           {MODES.map((m) => (
             <button key={m} type="button" aria-pressed={mode === m} disabled={busy || (m === "update" && !hasPlan)} onClick={() => setMode(m)}>
               {t(`mode_${m}`)}
             </button>
           ))}
+        </div>
         </div>
       </div>
 

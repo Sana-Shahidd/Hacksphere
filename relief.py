@@ -1,5 +1,5 @@
 """One command for everything:  python relief.py <file.txt>
-The same pipeline is exposed as run(text) for the web server (server.py)."""
+The same pipeline is exposed as run(text) and edit_message(id, text) for the web server (server.py)."""
 import json, os, re, sys
 import llm, report
 from rules import resolve
@@ -43,7 +43,7 @@ def save_failure(state, kind, first_call, out):
     """Failed calls stay in the trace; messages and plan are left as they were. Returns the trace text."""
     path = os.path.join(out, "state.json")
     old = {"messages": [], "trace": [], "runs": [], "plan": None}
-    if os.path.exists(path) and kind == "UPDATE":
+    if os.path.exists(path) and kind != "FULL RUN":
         with open(path, encoding="utf-8") as f:
             old = json.load(f)
     old["trace"] = state["trace"]
@@ -70,44 +70,39 @@ def load_result(out=OUT):
         return json.load(f)
 
 
-def run(text, mode="auto", out=OUT):
-    """Read messages, resolve facts, plan, save everything to `out`. Returns the result dict.
-    mode: "auto" (6+ messages = new operation), "new" (always start over), "update" (add to current)."""
-    parts = split(text)
-    if not parts:
-        raise RunError("No messages found: the text is empty.")
-    os.makedirs(out, exist_ok=True)
+def _load_state(out):
     path = os.path.join(out, "state.json")
-    state = {"messages": [], "trace": [], "runs": [], "plan": None}
-    update = {"new": False, "update": True}.get(mode, len(parts) < PACK_SIZE)
-    if update:
-        if not os.path.exists(path):
-            update = False
-        else:
-            with open(path, encoding="utf-8") as f:
-                state = json.load(f)
-    seen = {m["text"] for m in state["messages"]}
-    fresh = [p for p in parts if p not in seen]
-    if not fresh:
-        raise RunError("No new messages: these messages are already in the plan.")
-    first_id = len(state["messages"]) + 1
-    new = [{"id": first_id + i, "text": t} for i, t in enumerate(fresh)]
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _known(state):
     view = resolve(state["messages"])[0]
-    known = {"camps": [c["name"] for c in view["camps"].values()], "vehicles": [v["name"] for v in view["vehicles"].values()],
-             "funds": [f["name"] for f in view["funds"].values()]}
+    return {"camps": [c["name"] for c in view["camps"].values()], "vehicles": [v["name"] for v in view["vehicles"].values()],
+            "funds": [f["name"] for f in view["funds"].values()]}
+
+
+def _read(state, new, kind, out, provider):
+    """Send `new` messages to the model. On failure the trace is saved and RunError raised."""
     first_call = len(state["trace"])
-    kind = "UPDATE" if update else "FULL RUN"
     try:
-        read = llm.read_messages(new, known, state["trace"], timeout=25 if update else 55)
+        read, info = llm.read_messages(new, _known(state), state["trace"], timeout=25 if kind != "FULL RUN" else 55, provider=provider)
     except Exception as e:
         trace = save_failure(state, kind, first_call, out)
         raise RunError(f"MODEL ERROR: {e}\nThe last valid plan is unchanged.", trace)
-    by_id = {str(r.get("id")): r for r in read if isinstance(r, dict)}
-    for m in new:
-        r = by_id.get(str(m["id"]), {})
-        facts = r.get("facts") if isinstance(r.get("facts"), list) else []
-        state["messages"].append({**m, "sender": str(r.get("sender", "other")).lower(), "date": r.get("date"),
-                                  "relevant": bool(r.get("relevant")), "facts": facts, "live": update})
+    return {str(r.get("id")): r for r in read if isinstance(r, dict)}, info, first_call
+
+
+def _apply(m, r, live):
+    """Copy what the model read for one message onto the stored message."""
+    facts = r.get("facts") if isinstance(r.get("facts"), list) else []
+    m.update(sender=str(r.get("sender", "other")).lower(), date=r.get("date"), relevant=bool(r.get("relevant")), facts=facts, live=live)
+
+
+def _finish(state, kind, first_call, read_ids, by_id, info, out, compare):
+    """Resolve facts, plan, compare with the old plan, and save every output file."""
     # Live messages are always newer than the pack, whatever date they carry.
     for m in state["messages"]:
         if m.get("live"):
@@ -118,12 +113,12 @@ def run(text, mode="auto", out=OUT):
     except Exception as e:
         trace = save_failure(state, kind, first_call, out)
         raise RunError(f"BAD MODEL OUTPUT ({type(e).__name__}: {e}). The last valid plan is unchanged.", trace)
-    for m in new:
-        if str(m["id"]) not in by_id:
-            rejected.append({"msg": m["id"], "area": "reading", "reason": "Model returned nothing for this message; coordinator must read it."})
+    for mid in read_ids:
+        if str(mid) not in by_id:
+            rejected.append({"msg": mid, "area": "reading", "reason": "Model returned nothing for this message; coordinator must read it."})
     changes = []
     old = state["plan"]
-    if update and old:
+    if compare and old:
         for k, v in plan["figures"].items():
             if old["figures"].get(k) != v:
                 changes.append(f"{k}: {old['figures'].get(k)} -> {v}")
@@ -144,12 +139,62 @@ def run(text, mode="auto", out=OUT):
         summary += ["", "=== CHANGES", *changes]
     full = trace_txt + "\n" + "\n".join(summary)
     result = {"kind": kind, "plan": plan, "rejected": rejected, "decisions": decisions, "changes": changes,
-              "messages": state["messages"], "trace": state["trace"], "runs": state["runs"], "trace_text": full}
+              "messages": state["messages"], "trace": state["trace"], "runs": state["runs"], "trace_text": full,
+              "answered_by": info}
     write(out, {"trace.txt": full, "plan.json": json.dumps(plan, indent=1, ensure_ascii=False),
                 "report.html": report.html(plan, state["trace"], rejected, decisions, state["messages"], changes, trace_txt),
                 "state.json": json.dumps(state, ensure_ascii=False),
                 "result.json": json.dumps(result, ensure_ascii=False)})
     return result
+
+
+def run(text, mode="auto", out=OUT, provider="groq"):
+    """Read messages, resolve facts, plan, save everything to `out`. Returns the result dict.
+    mode: "auto" (6+ messages = new operation), "new" (always start over), "update" (add to current)."""
+    parts = split(text)
+    if not parts:
+        raise RunError("No messages found: the text is empty.")
+    os.makedirs(out, exist_ok=True)
+    state = {"messages": [], "trace": [], "runs": [], "plan": None}
+    update = {"new": False, "update": True}.get(mode, len(parts) < PACK_SIZE)
+    if update:
+        saved = _load_state(out)
+        if saved is None:
+            update = False
+        else:
+            state = saved
+    seen = {m["text"] for m in state["messages"]}
+    fresh = [p for p in parts if p not in seen]
+    if not fresh:
+        raise RunError("No new messages: these messages are already in the plan.")
+    first_id = len(state["messages"]) + 1
+    new = [{"id": first_id + i, "text": t} for i, t in enumerate(fresh)]
+    kind = "UPDATE" if update else "FULL RUN"
+    by_id, info, first_call = _read(state, new, kind, out, provider)
+    for m in new:
+        msg = dict(m)
+        _apply(msg, by_id.get(str(m["id"]), {}), live=update)
+        state["messages"].append(msg)
+    return _finish(state, kind, first_call, [m["id"] for m in new], by_id, info, out, compare=update)
+
+
+def edit_message(msg_id, text, out=OUT, provider="groq"):
+    """Replace one message's text, re-read only that message, and re-plan. Other messages keep their facts."""
+    text = text.strip()
+    if not text:
+        raise RunError("The edited message is empty.")
+    state = _load_state(out)
+    if state is None:
+        raise RunError("There is no plan to edit yet.")
+    msg = next((m for m in state["messages"] if m["id"] == msg_id), None)
+    if msg is None:
+        raise RunError(f"Message {msg_id} was not found.")
+    if msg["text"] == text:
+        raise RunError("The message text did not change.")
+    by_id, info, first_call = _read(state, [{"id": msg_id, "text": text}], "EDIT", out, provider)
+    msg["text"], msg["edited"] = text, True
+    _apply(msg, by_id.get(str(msg_id), {}), live=msg.get("live", False))
+    return _finish(state, "EDIT", first_call, [msg_id], by_id, info, out, compare=True)
 
 
 def main():
@@ -159,7 +204,7 @@ def main():
     with open(sys.argv[1], encoding="utf-8-sig", errors="replace") as f:
         text = f.read()
     try:
-        result = run(text)
+        result = run(text, provider=os.environ.get("LLM_PROVIDER", "groq"))
     except RunError as e:
         if e.trace_text:
             print(e.trace_text)

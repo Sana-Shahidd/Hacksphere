@@ -1,4 +1,4 @@
-import type { Mode, Result, State } from "./types";
+import type { Mode, ProviderId, Result, State } from "./types";
 
 export class ApiError extends Error {
   constructor(message: string, public traceText = "") {
@@ -26,5 +26,6 @@ const post = (body: unknown): RequestInit => ({
 
 export const getState = () => call<State>("/api/state");
 export const getSample = () => call<{ text: string }>("/api/sample");
-export const runPlan = (text: string, mode: Mode) => call<Result>("/api/run", post({ text, mode }));
+export const runPlan = (text: string, mode: Mode, provider: ProviderId) => call<Result>("/api/run", post({ text, mode, provider }));
+export const editMessage = (id: number, text: string, provider: ProviderId) => call<Result>("/api/edit", post({ id, text, provider }));
 export const resetPlan = () => call<{ empty: true }>("/api/reset", post({}));
