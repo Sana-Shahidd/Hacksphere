@@ -21,9 +21,14 @@ Single server (production): build once, then the API also serves the app.
     cd web && npm run build
     python server.py                 # open http://localhost:8000
 
-In the app: paste messages, upload a .txt or click **Load demo**, then **Build plan**. Tabs show the overview
-(figures, checks, warnings, decisions), the daily plan per area, fund balances, every message with the facts
-read from it and any rejection, and the full model trace with token counts.
+The app opens on an animated intro (message swirl → AI core → six checked areas, then an auto-scrolling tour;
+**Skip Intro** jumps to the end). **Build your relief plan** opens the dashboard at `#app`: a dark sidebar with
+3D tile navigation, and one scrolling page with Overview (checks, key figures, message feed, scroll-driven
+"from message to plan" story), Operations (daily plan per area + model trace), Budget (fund pools) and
+Decisions (what each message did, and why). The accent colour shifts per section; all motion is disabled
+under reduced-motion settings.
+
+In the feed: paste messages, upload a .txt or click **Load demo**, then **Build plan**.
 
 API: `GET /api/state`, `GET /api/sample`, `POST /api/run {"text", "mode": "auto|new|update"}`, `POST /api/reset`.
 A demo pack is in `samples/demo-pack.txt`.
