@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { messageRows, type Status } from "../derive";
 import { num, rs } from "../format";
 import { useI18n } from "../i18n";
-import type { Result } from "../types";
+import type { Area, Result, Row as PlanRow } from "../types";
 
 /* Categorical slots are assigned in a fixed order (validated light + dark); text never wears series colour. */
 const USE_SLOT: Record<string, number> = { food: 1, medical: 2, shelter: 3, transport: 4 };
@@ -198,5 +198,107 @@ export function Charts({ r }: { r: Result }) {
         <OutcomeChart r={r} />
       </div>
     </section>
+  );
+}
+
+/* ---------- Per-area charts for the Daily plan (one day, one area) ---------- */
+
+interface Bar {
+  key: string;
+  label: string;
+  value: number;
+  /** Capacity / need the value is measured against; omitted for plain amounts. */
+  target?: number;
+  slot: number;
+  text: string;
+  tip: string[];
+  short?: string;
+}
+
+const n = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
+const CARRY_SLOT: Record<string, number> = { food: 1, medicines: 2, shelter: 3, bedding: 3 };
+
+function barsFor(area: Area, rows: PlanRow[], t: (k: string, p?: Record<string, string | number>) => string): { bars: Bar[]; legend?: [string, number][] } {
+  switch (area) {
+    case "shelter":
+      return { bars: rows.map((r) => {
+        const people = n(r.people), cap = n(r.capacity);
+        return { key: String(r.camp), label: String(r.camp), value: people, target: cap, slot: 1,
+          text: `${num(people)} / ${num(cap)}`, tip: [String(r.camp), `${num(people)} ${t("people")} / ${num(cap)} ${t("capacity")}`] };
+      }) };
+    case "food":
+      return { bars: rows.map((r) => {
+        const kg = n(r.kg), need = n(r["needed kg"]);
+        const gap = need - kg;
+        return { key: String(r.camp), label: String(r.camp), value: kg, target: need, slot: 1,
+          text: `${num(kg)} / ${num(need)} ${t("kg")}`, tip: [String(r.camp), `${num(kg)} / ${num(need)} ${t("kg")}`, rs(n(r.rs))],
+          short: gap > 0.5 ? t("short_by", { n: `${num(gap)} ${t("kg")}` }) : undefined };
+      }) };
+    case "transport": {
+      const bars = rows.map((r, i) => {
+        const carries = String(r.carries ?? "");
+        const kg = typeof r.kg === "number" ? `${num(r.kg)} ${t("kg")}` : "";
+        return { key: `${i}`, label: `${r.vehicle} → ${r.to}`, value: n(r.rs), slot: CARRY_SLOT[carries] ?? 4,
+          text: [rs(n(r.rs)), kg].filter(Boolean).join(" · "), tip: [`${r.vehicle} → ${r.to}`, `${carries}${kg ? ` · ${kg}` : ""}`, rs(n(r.rs))] };
+      });
+      const kinds = [...new Set(rows.map((r) => String(r.carries ?? "")))];
+      return { bars, legend: kinds.map((k) => [k, CARRY_SLOT[k] ?? 4]) };
+    }
+    case "medical":
+      return { bars: rows.map((r) => {
+        const blocked = /NOT DELIVERABLE/i.test(String(r["cold-chain"] ?? ""));
+        return { key: String(r.camp), label: String(r.camp), value: n(r["new packs"]), slot: 2,
+          text: `${num(n(r["new packs"]))} · ${rs(n(r.rs))}`, tip: [String(r.camp), `${num(n(r["new packs"]))} ${t("col_new packs").toLowerCase()}`, String(r["cold-chain"] ?? "")],
+          short: blocked ? t("ch_not_deliverable") : undefined };
+      }) };
+    case "budget":
+      return { bars: rows.map((r) => {
+        const use = String(r.use);
+        return { key: use, label: t(use), value: n(r["spent today"]), slot: USE_SLOT[use] ?? 5, text: rs(n(r["spent today"])), tip: [t(use), rs(n(r["spent today"]))] };
+      }) };
+    case "shifts":
+      return { bars: rows.map((r, i) => {
+        const doctor = r.assigned === "doctor";
+        const got = doctor ? 1 : n(r.assigned), need = doctor ? 1 : n(r.needed);
+        return { key: `${i}`, label: `${r.time} · ${r.camp}`, value: got, target: need, slot: doctor ? 3 : 1,
+          text: doctor ? String(r.who) : `${got} / ${need}`, tip: [`${r.time} · ${r.camp}`, String(r.who), doctor ? String(r.needed) : `${got} / ${need}`],
+          short: !doctor && got < need ? t("short_by", { n: need - got }) : undefined };
+      }) };
+  }
+}
+
+export function AreaChart({ area, rows }: { area: Area; rows: PlanRow[] }) {
+  const { t } = useI18n();
+  const { on, node } = useTip();
+  if (!rows.length) return null;
+  const { bars, legend } = barsFor(area, rows, t);
+  const max = Math.max(1, ...bars.map((b) => Math.max(b.value, b.target ?? 0)));
+  return (
+    <figure className="area-chart" aria-label={t(`ch_area_${area}`)}>
+      <figcaption>
+        <span>{t(`ch_area_${area}`)}</span>
+        {legend && legend.length > 1 && (
+          <ul className="legend">{legend.map(([k, s]) => <li key={k}><i className={`sw s${s}`} />{k}</li>)}</ul>
+        )}
+      </figcaption>
+      <div className="chart-body meters" dir="ltr">
+        {bars.map((b) => {
+          const base = b.target ?? b.value;
+          const fill = base ? Math.min(100, (b.value / base) * 100) : 0;
+          return (
+            <div className={`meter-row ${b.short ? "is-short" : ""}`} key={b.key} {...on([...b.tip, ...(b.short ? [`⚠ ${b.short}`] : [])])}>
+              <div className="meter-label">
+                <span dir="auto">{b.label}</span>
+                <span className="meter-val">{b.text}{b.short && <em className="short"> · ⚠ {b.short}</em>}</span>
+              </div>
+              <div className={`meter-track ${b.target === undefined ? "plain" : ""}`} style={{ width: `${(base / max) * 100}%` }}>
+                <div className={`meter-fill s${b.slot}`} style={{ width: `${fill}%` }} />
+              </div>
+            </div>
+          );
+        })}
+        {node}
+      </div>
+    </figure>
   );
 }

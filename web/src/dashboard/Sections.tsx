@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { DataTable } from "../components/DataTable";
+import { AreaChart } from "./Charts";
 import { fig, messageRows, STATUS_PILL, totals, whyText } from "../derive";
 import { num, rs } from "../format";
 import { plural, useI18n } from "../i18n";
@@ -116,6 +117,7 @@ export function DailyPlan({ r }: { r: Result }) {
         {shown.map((a, i) => (
           <section className="area" key={a} style={{ "--d": `${i * 60}ms` } as React.CSSProperties}>
             <h3><span className="area-ico">{AREA_ICONS[a]}</span>{t(a)}</h3>
+            <AreaChart area={a} rows={d[a]} />
             <DataTable rows={d[a]} />
           </section>
         ))}

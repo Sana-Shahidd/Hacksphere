@@ -246,3 +246,18 @@
 }
 @keyframes dashDialog { from { opacity: 0; transform: translateY(16px) scale(0.98); } }
 @media print { .dash-root .view[data-view="partners"] { display: none !important; } }
+
+/* ---------- Per-area charts in the Daily plan ---------- */
+.dash-root {
+  .area-chart { margin: 0 0 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--pearl); }
+  .area-chart figcaption { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; font-weight: 600; color: var(--mute); margin-bottom: 12px; }
+  .area-chart .meters { gap: 11px; }
+  .area-chart .meter-track { height: 10px; }
+  .area-chart .meter-track.plain { background: transparent; }
+  .area .meter-fill { animation: dashGrow 0.9s var(--ease) 0.1s backwards; }
+  .meter-fill.s1 { background: var(--s1); } .meter-fill.s2 { background: var(--s2); } .meter-fill.s3 { background: var(--s3); }
+  .meter-fill.s4 { background: var(--s4); } .meter-fill.s5 { background: var(--s5); }
+  .meter-row.is-short .meter-fill { background: #d03b3b; }
+  .meter-val em.short { font-style: normal; font-weight: 700; color: var(--rose-ink); }
+}
+@media print { .dash-root .area-chart { break-inside: avoid; } }
